@@ -61,8 +61,12 @@ jobs:
         with:
           persist-credentials: false
       - run: cp examples/links.toml shellves.toml && docker compose up --build -d
-      - run: |
-          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8090/ | grep -F 'Harbor'
+      - name: Check the static launcher and config isolation
+        run: |
+          # Docker can reset connections while nginx starts behind its published port.
+          curl -fsS --retry 8 --retry-all-errors --retry-delay 1 --max-time 3 --retry-max-time 15 \
+            --output "$RUNNER_TEMP/shellves-home.html" http://127.0.0.1:8090/
+          grep -F '<title>Harbor</title>' "$RUNNER_TEMP/shellves-home.html"
           curl -fsS http://127.0.0.1:8090/home.css > /dev/null
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/shellves.toml)" = 404
       - if: always()
