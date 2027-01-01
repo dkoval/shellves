@@ -1,0 +1,12 @@
+services:
+  launcher:
+    build: .
+    ports:
+      - "${SHELLVES_BIND:-127.0.0.1}:${SHELLVES_PORT:-8090}:8080"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    restart: unless-stopped

@@ -1,0 +1,27 @@
+title = "Harbor"
+theme = "midnight"
+motion = false
+
+[[apps]]
+name = "Books"
+url = "https://books.example.org/"
+accent = "mint"
+symbol = "book"
+description = "Reading room"
+
+[[apps]]
+name = "Photos"
+url = "https://photos.example.org/"
+symbol = "photo"
+accent = "violet"
+
+[[apps]]
+name = "Music"
+url = "https://music.example.org/"
+symbol = "music"
+accent = "rose"
+
+[[apps]]
+name = "Files"
+url = "https://files.example.org/"
+symbol = "folder"

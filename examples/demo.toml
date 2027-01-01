@@ -1,0 +1,34 @@
+# Synthetic showcase only. These names are reserved examples.
+theme = "dusk"
+
+[server]
+host = "kamino.example.org"
+
+[telemetry]
+enabled = true
+
+[[apps]]
+name = "Plex"
+url = "https://media.example.org/web/"
+integration = "plex"
+
+[[apps]]
+name = "Transmission"
+url = "https://downloads.example.org/transmission/web/"
+integration = "transmission"
+
+[[volumes]]
+name = "System"
+mount = "/"
+summary = false
+role = "Operating system"
+
+[[volumes]]
+name = "Media"
+mount = "/mnt/media"
+role = "Library"
+
+[[volumes]]
+name = "Archive"
+mount = "/mnt/archive"
+role = "Backups"

@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Shellves command line, no pip or Node dependencies."""
+
+import argparse
+import os
+from pathlib import Path
+import sys
+
+if sys.version_info < (3, 11):
+    sys.exit("Shellves needs Python 3.11 or newer. No pip packages are needed.")
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from core.config import load, require, ConfigError, sources  # noqa: E402
+from core.render import render, site_config  # noqa: E402
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Shellves · static app launcher and optional Linux monitoring"
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    for name, help_text in [
+        ("demo", "See an offline example with synthetic data"),
+        ("init", "Create a starter shellves.toml without overwriting existing files"),
+        ("check", "Validate the settings and assets"),
+        ("preview", "Try your static launcher on loopback"),
+        ("build", "Export a standalone, portable static site"),
+        ("discover", "List local mount points and physical network interfaces on Linux"),
+        ("doctor", "Check native host prerequisites and configuration without installing"),
+        ("install", "Install or update on the current Linux server"),
+        ("rollback", "Switch to the previous native release"),
+        ("uninstall", "Remove the managed nginx site and service, keeping local settings"),
+        ("credentials", "Set or remove a local integration credential"),
+    ]:
+        cmd = commands.add_parser(name, help=help_text)
+        if name in ("init", "check", "build", "preview", "doctor", "install", "demo"):
+            cmd.add_argument(
+                "--config", type=Path, default=None if name == "demo" else Path("shellves.toml")
+            )
+        if name in ("demo", "preview"):
+            cmd.add_argument(
+                "--port", type=int, default=8090, help="loopback port (0 selects a free port)"
+            )
+        if name == "build":
+            cmd.add_argument("--output", type=Path, default=Path("output/site"))
+        if name == "init":
+            cmd.add_argument(
+                "--wizard",
+                action="store_true",
+                help="choose cards, host and appearance interactively",
+            )
+            cmd.add_argument("--profile", choices=["static", "server", "links"], default="static")
+        if name == "credentials":
+            cmd.add_argument("app", choices=["plex", "transmission"])
+            cmd.add_argument("--remove", action="store_true")
+    args = parser.parse_args()
+    task = args.command
+    if task == "init":
+        from core.wizard import create
+
+        create(args.config, args.profile, args.wizard)
+        return
+    if task in ("demo", "preview", "check", "build", "doctor", "install"):
+        cfg = load(args.config or ROOT / "examples/demo.toml")
+        if task in ("preview", "demo"):
+            from core.demo import preview
+
+            require(0 <= args.port <= 65535, "Port must be between 0 and 65535")
+            preview(cfg, args.port, task == "demo")
+            return
+        if task == "build":
+            render(cfg, args.output)
+            print(f"Static site ready at {args.output}/index.html. Live telemetry is omitted.")
+            return
+        if task == "check":
+            if cfg["enabled"]:
+                site_config(cfg, "/srv/site")
+                require(sources(cfg), "Enable a widget, configure a volume or disable telemetry.")
+            print(
+                f"OK · {len(cfg['apps'])} shortcuts · {len(cfg['volumes'])} volumes · "
+                + ("optional Linux telemetry" if cfg["enabled"] else "static launcher")
+            )
+            return
+    else:
+        cfg = None
+    require(
+        sys.platform == "linux", "Native commands require Linux. Use demo, preview or build here."
+    )
+    if task == "discover":
+        from core.host import discover
+
+        discover()
+        return
+    from core import native
+
+    if task == "doctor":
+        native.doctor(cfg)
+        return
+    require(os.geteuid() == 0, "Run this native operation as root on the target server.")
+    if task == "install":
+        native.install(cfg)
+    elif task == "credentials":
+        native.credentials(args.app, args.remove)
+    elif task == "rollback":
+        native.rollback()
+    elif task == "uninstall":
+        native.uninstall()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (EOFError, KeyboardInterrupt):
+        sys.exit("Cancelled.")
+    except ConfigError as exc:
+        sys.exit(f"shellves: {exc}")
+    except OSError as exc:
+        sys.exit("shellves: " + str(exc.strerror or "system operation failed"))

@@ -1,0 +1,69 @@
+name: Tests
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        python: ['3.11', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python3 -B -m unittest discover -s tests -p 'test_*.py'
+      - name: Build from a clean checkout and keep local edits on repeat setup
+        run: |
+          ./setup.sh
+          cmp examples/static.toml shellves.toml
+          git check-ignore -q shellves.toml
+          test -f output/site/shellves.svg
+          test ! -f output/site/shellves.toml
+          cp examples/links.toml shellves.toml
+          ./setup.sh
+          cmp examples/links.toml shellves.toml
+          grep -F '<title>Harbor</title>' output/site/index.html
+          cmp LICENSE output/site/LICENSE.txt
+          cmp licenses/Geist-OFL.txt output/site/Geist-OFL.txt
+
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-fund --no-audit
+      - run: ./node_modules/.bin/playwright install --with-deps chromium webkit
+      - run: npm run browser
+
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nginx
+      - run: python3 -B tests/linux.py
+
+  compose:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: cp examples/links.toml shellves.toml && docker compose up --build -d
+      - run: |
+          curl -fsS --retry 8 --retry-connrefused http://127.0.0.1:8090/ | grep -F 'Harbor'
+          curl -fsS http://127.0.0.1:8090/home.css > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/shellves.toml)" = 404
+      - if: always()
+        run: docker compose down

@@ -1,0 +1,56 @@
+# Local Linux server. Change host and allow before opening to your trusted LAN.
+# The first part of server.host becomes the heading. Set title here to override it.
+theme = "dusk"
+motion = true
+# logo = "images/mark.png"
+# wallpaper = "images/ocean.webp"
+
+[server]
+host = "localhost"
+allow = ["127.0.0.1/32", "::1/128"]
+
+[telemetry]
+enabled = true
+interfaces = "auto"    # Or an explicit list such as ["eth0"]
+host_seconds = 5
+app_seconds = 10
+storage_seconds = 60
+refresh_seconds = 10
+low_percent = 5
+low_gib = 25
+
+[widgets]
+cpu = true
+memory = true
+network = true
+uptime = true
+storage = true
+apps = true
+
+[[apps]]
+name = "Plex"
+slug = "plex"
+url = "http://{host}:32400/web/"
+integration = "plex"
+# api_port = 32400
+
+[[apps]]
+name = "Transmission"
+slug = "transmission"
+url = "http://{host}:9091/transmission/web/"
+integration = "transmission"
+# api_port = 9091
+# rpc_path = "/transmission/rpc"
+
+[[volumes]]
+name = "System"
+mount = "/"
+role = "Operating system"
+summary = true
+
+# Use ./shellves discover for additional exact mount points.
+# [[volumes]]
+# name = "Media"
+# mount = "/mnt/media"
+# role = "Library"
+# low_gib = 50

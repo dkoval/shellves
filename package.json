@@ -1,0 +1,16 @@
+{
+  "name": "shellves-developer-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "python3 -B -m unittest discover -s tests -p 'test_*.py'",
+    "browser": "node tests/browser.mjs",
+    "verify": "npm test && npm run browser",
+    "art": "node art/signals.mjs && node art/sea.mjs && npm --prefix art/launchers run build && node art/launchers/still.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "playwright": "1.66.1",
+    "sharp": "0.35.5"
+  }
+}
