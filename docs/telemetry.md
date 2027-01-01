@@ -8,14 +8,25 @@ Version 1 has three top-level fields. The numeric version is 1, generated is a U
 | --- | --- |
 | cpu | busy percentage and recent busy samples |
 | memory | used, total and recent used samples in bytes |
-| network | rx and tx in bits per second |
+| network | rx and tx in bits per second, plus recent samples as ordered [rx, tx] pairs |
+| temperature | optional celsius and samples in degrees Celsius |
+| swap | optional total and used bytes |
+| pressure | optional cpu, memory and io percentages, each from the kernel's 10-second average |
 | uptime | whole seconds |
 | vol1 … vol24 | total, used and available bytes, plus a low-space flag |
 | plex | playing, paused, buffering, other, video, music, transcoding |
 | transmission | down and up rates in bytes per second and received and sent bytes for this daemon session |
 | torrents | downloading, seeding, queued, stopped and checking |
 
-The CPU uses aggregate /proc/stat deltas excluding idle and iowait. Guest time is already counted. The first sample, negative deltas and zero intervals do not yield a busy percentage. Memory is MemTotal minus MemAvailable. Network rates are counter deltas divided by monotonic elapsed time. The CPU and RAM buffers cover roughly three minutes. The plotted points use the configured sample interval. The chart estimates age relative to the newest valid sample.
+The CPU uses aggregate /proc/stat deltas excluding idle and iowait. Guest time is already counted. The first sample, negative deltas and zero intervals do not yield a busy percentage. Memory is MemTotal minus MemAvailable. Swap use is SwapTotal minus SwapFree. Nonzero swap usage alone does not establish that the server is short of memory.
+
+Network rates are counter deltas divided by monotonic elapsed time, converted to bits per second. Enabling network measurement includes its recent trend. A change of interfaces, a counter reset or an invalid interval starts a fresh series. The chart reads older snapshots with only rx and tx as a single point.
+
+The CPU, RAM, network and temperature histories each retain at most `ceil(180 / host_seconds)` samples in memory. At five seconds this is 36 points spanning 175 seconds. The chart estimates local times from the newest successful timestamp and the sampling interval. A shorter range changes the visible sample set and the displayed mean and peaks. A gap or a restart can leave fewer points. The browser caps snapshot text at 32 Ki characters.
+
+Temperature reports the hottest valid [Intel package](https://docs.kernel.org/hwmon/coretemp.html) or [AMD Tdie](https://docs.kernel.org/hwmon/k10temp.html) input. Shellves converts millidegrees to Celsius, rejects readings outside 0–150 °C and skips unidentified sensors, Tctl offsets and drives. It publishes only the aggregate. The warm chart color identifies temperature and carries no overheating diagnosis.
+
+[Linux pressure stall information](https://docs.kernel.org/accounting/psi.html) measures how much time at least one task spent waiting for each resource. Shellves reads `some avg10` for CPU, memory and I/O. The percentages can overlap. A CPU can be busy while little work is waiting. Compare pressure with utilization before attributing a slowdown to CPU load. A missing or malformed pressure file makes this group unavailable independently of the other sources.
 
 For each filesystem the collector matches the recorded identity against the mount table, checks the opened directory's device and rechecks after statvfs. It multiplies blocks by f_frsize. Used is total less f_bfree. Available uses f_bavail and excludes space reserved for privileged users. Missing disks never silently become their parent volume.
 

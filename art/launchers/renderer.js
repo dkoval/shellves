@@ -28,6 +28,7 @@ flat in int material;
 uniform vec3 light;
 uniform bool amber;
 uniform float signY;
+uniform float reveal;
 out vec4 outColor;
 float stripe(float v,float center,float width){
   float t=(v-center)/width;
@@ -67,6 +68,10 @@ void main(){
     c+=vec3(.115)*smoothstep(.005,.04,across-.20);
     c=mix(c,mix(dark,lit,.28+diffuse*.62)+.25*panel+spec*.75,face*.76);
   }
+  float sweep = stripe(across, mix(-1.38,1.42,reveal), .15);
+  float glint = stripe(across, mix(-1.38,1.42,reveal), .038);
+  c += lit * (sweep*.23 + glint*.30) * (.28 + facing*.72);
+  c += lit * rim * .22 * reveal;
   outColor=vec4(clamp(c,0.,1.),1.);
 }`;
 function bytes(source) {
@@ -117,7 +122,8 @@ function init(canvas, id) {
   const u = (name) => gl.getUniformLocation(program, name);
   const view = u('view'),
     key = u('light'),
-    sign = u('signY');
+    sign = u('signY'),
+    reveal = u('reveal');
   gl.uniform1i(u('amber'), id === 0 ? 1 : 0);
   const d = 1.255 / 6;
   const projection = new Matrix4().makePerspective(-d, d, d, -d, 1, 14);
@@ -128,6 +134,7 @@ function init(canvas, id) {
     rotate = new Matrix4();
   return (x, y, amount) => {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform1f(reveal, amount);
     gl.uniform3f(key, -0.65 + x * 0.85, 0.91 - y * 0.55, 1.28);
     const yaw = (id === 0 ? 0.32 : -0.245) + x * 0.29;
     const pitch = (id === 0 ? 0.135 : 0.2) - y * 0.24;
@@ -161,18 +168,20 @@ function attach(anchor, id) {
   const goal = { x: 0, y: 0, z: 0 };
   function render(now) {
     frame = 0;
-    const k = 1 - Math.exp(-Math.min(50, now - last) / 64);
+    const k = 1 - Math.exp(-Math.min(50, now - last) / 86);
     last = now;
     x += (goal.x - x) * k;
     y += (goal.y - y) * k;
-    z += (goal.z - z) * k;
+    z += Math.sign(goal.z - z) * Math.min(Math.abs(goal.z - z), Math.min(50, now - last) / 410);
     const pending = Math.abs(x - goal.x) + Math.abs(y - goal.y) + Math.abs(z - goal.z) > 0.004;
     if (!pending) {
       x = goal.x;
       y = goal.y;
       z = goal.z;
     }
-    draw(x, y, z);
+    draw(x, y, z * z * (3 - 2 * z));
+    anchor.style.setProperty('--beam-x', (x * 9).toFixed(2) + 'px');
+    anchor.style.setProperty('--beam-y', (y * 5).toFixed(2) + 'px');
     canvas.dataset.painted = '';
     canvas.dataset.pose = z ? 'interactive' : 'rest';
     if (pending) frame = requestAnimationFrame(render);
@@ -182,6 +191,8 @@ function attach(anchor, id) {
     frame = 0;
     x = y = z = goal.x = goal.y = goal.z = 0;
     delete canvas.dataset.painted;
+    anchor.style.removeProperty('--beam-x');
+    anchor.style.removeProperty('--beam-y');
     canvas.dataset.pose = 'rest';
   }
   function update(px, py, t) {

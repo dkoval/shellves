@@ -18,7 +18,22 @@ Clone this repository or extract the source archive. Open the project directory 
 ./shellves demo
 ```
 
-Open [the local demo](http://127.0.0.1:8090/). Select **Memory** to inspect its chart, or open **Server details** to compare drives. The demo uses synthetic readings and local placeholder links. It needs no credentials, elevated privileges or package installs. Stop with Control-C. On Windows, use `py -3.11 shellves demo`.
+Open [the local demo](http://127.0.0.1:8090/). The demo uses synthetic readings and local placeholder links. It needs no credentials, elevated privileges or package installs. Stop with Control-C. On Windows, use `py -3.11 shellves demo`.
+
+## Explore server details
+
+Select **Memory** to go straight to its history. Select the same summary again to close the panel. You can also open **Server details** and use the arrow keys to switch sections.
+
+| Section | What to look for |
+| --- | --- |
+| System | Compare CPU activity, memory use and CPU temperature over one or three minutes. Check memory, swap and time spent waiting for CPU, memory or I/O. |
+| Network | Inspect incoming and outgoing traffic at the same instant. Solid and dashed lines share a scale in bits per second. |
+| Storage | Select a drive to compare used, available and reserved space. Amber and a text warning identify low space. |
+| Apps | Select a ring segment or its legend row to see its share of the total. Transcoding is a subset of playing sessions. |
+
+![Incoming and outgoing traffic on a shared timeline, using synthetic readings](docs/network.webp)
+
+Point, touch or use the arrow keys on a chart to inspect a sample. **End** returns to the latest reading. Open **Last successful readings** to check freshness. Temperature, swap and resource pressure are [opt-in on Linux](docs/configuration.md#optional-sensors).
 
 ## Make it yours
 

@@ -50,6 +50,52 @@ def memory(text):
     return dict(total=total, used=total - available)
 
 
+def swap(text):
+    fields = {
+        k: int(v) * 1024 for k, v in re.findall(r"^(SwapTotal|SwapFree):\s+(\d+) kB", text, re.M)
+    }
+    total, free = fields["SwapTotal"], fields["SwapFree"]
+    check(free <= total)
+    return dict(total=total, used=total - free)
+
+
+def pressure(root=Path("/proc/pressure")):
+    """Share of time when at least one task was waiting, Linux PSI avg10."""
+    readings = {}
+    for key in ("cpu", "memory", "io"):
+        match = re.search(r"^some avg10=(\d+\.\d+)(?:\s|$)", (root / key).read_text(), re.M)
+        check(match and 0 <= float(match[1]) <= 100)
+        readings[key] = float(match[1])
+    return readings
+
+
+def temperature(root=Path("/sys/class/hwmon")):
+    """Hottest identified CPU package/die. Never read disk or generic zone temperatures."""
+    found = []
+    for device in root.glob("hwmon*"):
+        try:
+            driver = (device / "name").read_text().strip()
+        except OSError:
+            continue
+        if driver not in ("coretemp", "k10temp"):
+            continue
+        for label in device.glob("temp*_label"):
+            try:
+                name = label.read_text().strip()
+                if driver == "coretemp" and not re.fullmatch(r"Package id \d+", name):
+                    continue
+                if driver == "k10temp" and name != "Tdie":
+                    continue
+                sensor = label.name.removesuffix("_label")
+                value = int(label.with_name(sensor + "_input").read_text())
+                if 0 <= value <= 150000:
+                    found.append(value)
+            except (OSError, ValueError):
+                continue
+    check(found)
+    return round(max(found) / 1000, 1)
+
+
 def space(f, pct, gib):
     check(f.f_frsize > 0 and f.f_blocks > 0 and 0 <= f.f_bavail <= f.f_bfree <= f.f_blocks)
     total, used, avail = (n * f.f_frsize for n in (f.f_blocks, f.f_blocks - f.f_bfree, f.f_bavail))

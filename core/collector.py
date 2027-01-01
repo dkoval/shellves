@@ -8,7 +8,18 @@ from pathlib import Path
 import threading
 import time
 from .adapters import AuthError, Transmission, plex
-from .host import busy, check, cpu_row, interfaces, memory, rates, volume
+from .host import (
+    busy,
+    check,
+    cpu_row,
+    interfaces,
+    memory,
+    pressure,
+    rates,
+    swap,
+    temperature,
+    volume,
+)
 
 RUNTIME = Path("/run/shellves")
 
@@ -84,6 +95,7 @@ class Collector:
         size = max(2, math.ceil(180 / cfg["host_seconds"]))
         self.history = collections.deque(maxlen=size)
         self.ram_history = collections.deque(maxlen=size)
+        self.trends = {k: collections.deque(maxlen=size) for k in ("network", "temperature")}
         self.ram_total = None
         self.devices = []
         self.hosts = {
@@ -92,6 +104,9 @@ class Collector:
                 "cpu": self.cpu,
                 "network": self.network,
                 "memory": self.ram,
+                "temperature": temperature,
+                "swap": lambda: swap(Path("/proc/meminfo").read_text()),
+                "pressure": pressure,
                 "uptime": lambda: int(float(Path("/proc/uptime").read_text().split()[0])),
             }.items()
             if k in cfg["keys"]
@@ -162,9 +177,23 @@ class Collector:
         for key, fn in self.hosts.items():
             source = self.sources[key]
             try:
-                source.complete(int(time.time()), fn())
+                value = fn()
+                if key in self.trends:
+                    history = self.trends[key]
+                    if value is None:
+                        history.clear()
+                    else:
+                        if key == "temperature":
+                            history.append(value)
+                            value = dict(celsius=value)
+                        else:
+                            history.append([value["rx"], value["tx"]])
+                        value["samples"] = list(history)
+                source.complete(int(time.time()), value)
             except Exception:
                 self.previous.pop(key, None)
+                if key in self.trends:
+                    self.trends[key].clear()
                 if key == "memory":
                     self.ram_history.clear()
                 source.fail(int(time.time()), False)

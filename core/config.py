@@ -7,7 +7,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-WIDGETS = ("cpu", "memory", "network", "uptime", "storage", "apps")
+OPTIONAL = ("temperature", "swap", "pressure")
+WIDGETS = ("cpu", "memory", "network", "uptime", "storage", "apps", *OPTIONAL)
 ACCENTS = ("ice", "cyan", "amber", "violet", "mint", "rose")
 SYMBOLS = ("auto", "book", "folder", "photo", "music", "play", "server", "globe")
 PORTS = {"plex": 32400, "transmission": 9091}
@@ -322,7 +323,7 @@ def load(path):
     }
     w = data.get("widgets", {})
     table(w, " ".join(WIDGETS), "widgets")
-    widgets = {k: boolean(w.get(k, True), "widgets." + k) for k in WIDGETS}
+    widgets = {k: boolean(w.get(k, k not in OPTIONAL), "widgets." + k) for k in WIDGETS}
     policy = thresholds(t, dict(low_percent=5, low_gib=25))
     return dict(
         title=display_title(data, hostname),
@@ -349,6 +350,9 @@ def sources(cfg):
         for key, name in [
             ("cpu", "CPU"),
             ("memory", "Memory"),
+            ("temperature", "CPU temperature"),
+            ("swap", "Swap"),
+            ("pressure", "Resource pressure"),
             ("network", "Host traffic"),
             ("uptime", "Uptime"),
         ]

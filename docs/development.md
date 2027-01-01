@@ -54,6 +54,18 @@ npm run art
 
 The offline Chromium render supplies matching stills for touch, reduced-motion and no-WebGL devices. The renderer identifies the app by integration, so reordering or adding plain links does not swap symbols. The disk artwork uses the optional Blender script in art/instruments. Its outputs are scratch files. The committed drive images are already optimized for the browser. Review any regenerated assets visually and check the diff. They may change with renderer versions.
 
+For the processor, RAM and network illustrations, run Blender in a separate offline process from the repository root. Choose an unused numeric take for each model. The script keeps the scene and transparent render in `output/instruments`. After inspecting them, pass the three take numbers to the exporter in the same order.
+
+```sh
+for model in chip memory network
+do
+  blender --background --factory-startup --disable-autoexec --offline-mode --python-exit-code 1 --python art/instruments/chip.py -- "$model" 01
+done
+node art/instruments/export.mjs 01 01 01
+```
+
+The exporter writes the three optimized WebP files in `web/`. Only builds with the corresponding telemetry features copy these illustrations. The browser keeps the charts and interaction controls independent of the images.
+
 ## Adding an integration
 
 For a plain shortcut add an app to TOML. No code change is needed. A new measured integration needs a bounded loopback-only client, a projection to explicitly public values, a credential handler, source scheduling, demo fixtures and a matching presentation. Add tests for malformed and empty results, authorization failures, timeouts and private marker values. Keep raw responses and endpoint details out of output. Do not implement arbitrary URL fetches based on browser input.

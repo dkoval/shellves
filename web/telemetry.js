@@ -41,6 +41,11 @@
   const numeric = (v) => Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER;
   const count = (v) => numeric(v) && Number.isInteger(v);
   const fields = (data, keys, fn = numeric) => keys.split(' ').every((k) => fn(data?.[k]));
+  const historyValid = (v, check) =>
+    Array.isArray(v.samples) &&
+    v.samples.length > 0 &&
+    v.samples.length <= maxSamples &&
+    v.samples.every(check);
   function valid(key, v) {
     if (v == null) return false;
     switch (key) {
@@ -51,7 +56,8 @@
           Array.isArray(v.samples) &&
           v.samples.length > 0 &&
           v.samples.length <= maxSamples &&
-          v.samples.every((n) => numeric(n) && n <= 100)
+          v.samples.every((n) => numeric(n) && n <= 100) &&
+          v.samples.at(-1) === v.busy
         );
       case 'uptime':
         return count(v);
@@ -68,7 +74,22 @@
               v.samples.at(-1) === v.used))
         );
       case 'network':
-        return fields(v, 'rx tx');
+        return (
+          fields(v, 'rx tx') &&
+          (v.samples === undefined ||
+            (historyValid(
+              v,
+              (pair) => Array.isArray(pair) && pair.length === 2 && pair.every(count),
+            ) &&
+              v.samples.at(-1)[0] === v.rx &&
+              v.samples.at(-1)[1] === v.tx))
+        );
+      case 'temperature':
+        return historyValid(v, (n) => numeric(n) && n <= 150) && v.samples.at(-1) === v.celsius;
+      case 'pressure':
+        return fields(v, 'cpu memory io', (n) => numeric(n) && n <= 100);
+      case 'swap':
+        return fields(v, 'total used', count) && v.used <= v.total;
       case 'plex':
         return (
           fields(v, 'playing paused buffering other video music', count) &&
@@ -156,9 +177,18 @@
       drive.querySelector('.capacity').textContent = v ? size(v.total) + ' total' : '';
       if (selected === k) {
         put('capacity-name', name);
+        const index = volumes.indexOf(k);
+        el('breakdown').style.setProperty('--wide-row', Math.floor(index / 3) + 2);
+        el('breakdown').style.setProperty('--narrow-row', index + 2);
         const amounts = v
           ? [v.used, v.available, Math.max(0, v.total - v.used - v.available), v.total]
           : [];
+        const meter = document.querySelector('.space-meter');
+        meter.hidden = !v;
+        meter.classList.toggle('low', low);
+        Array.from(meter.children).forEach((part, i) => {
+          part.style.width = v ? (100 * amounts[i]) / v.total + '%' : '';
+        });
         ['used', 'free', 'reserved', 'total'].forEach((label, i) =>
           put('exact-' + label, v ? exact(amounts[i]) : '—'),
         );
@@ -178,6 +208,7 @@
     d.addEventListener('click', () => {
       selected = selected === d.id ? '' : d.id;
       capacity();
+      jumpFocus();
       if (selected) reveal(el('breakdown'), 'nearest');
     });
   function reveal(target, block = 'start') {
@@ -196,20 +227,55 @@
     });
   }
   const server = el('server');
+  const systemCharts = buttons('[data-chart]:not([hidden])');
+  let systemMetric = systemCharts[0]?.dataset.chart;
+  const jumpFocus = () =>
+    buttons('[data-jump]').forEach((button) => {
+      const key = button.dataset.jump;
+      const disk = volumes.includes(key);
+      const on =
+        server.open &&
+        (disk
+          ? !el('storage').hidden && key === selected
+          : !el('processor').hidden && (key === 'processor' ? 'cpu' : key) === systemMetric);
+      button.setAttribute('aria-expanded', String(on));
+    });
+  server.addEventListener('toggle', jumpFocus);
+  server.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && event.target !== el('scrub') && server.open) {
+      server.open = false;
+      server.querySelector('summary').focus();
+    }
+  });
   // The summaries never disappear. Only the detail panel changes.
   const tabs = buttons('.categories [role=tab]:not([hidden])');
+  const categories = document.querySelector('.categories');
+  categories.style.setProperty('--count', tabs.length || 1);
+  function navigate(tab) {
+    const pinned = categories.parentElement.getBoundingClientRect().top < 0;
+    selectTab(tab);
+    if (pinned) categories.parentElement.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
   function selectTab(active) {
+    categories.style.setProperty('--index', Math.max(0, tabs.indexOf(active)));
     for (const tab of buttons('.categories [role=tab]')) {
       const on = tab === active;
       tab.tabIndex = on ? 0 : -1;
       tab.setAttribute('aria-selected', String(on));
       show(tab.getAttribute('aria-controls'), on);
     }
+    if (active === el('network-tab') || active === el('system-tab')) {
+      const traffic = active === el('network-tab');
+      const target = el(traffic ? 'traffic' : 'processor');
+      if (el('instrument').parentElement !== target) target.prepend(el('instrument'));
+      show('instrument', traffic || !!systemMetric);
+      if (traffic || systemMetric) selectChart(traffic ? 'network' : systemMetric);
+    }
+    jumpFocus();
   }
-  selectTab(tabs[0]);
-  if (!tabs.length) document.querySelector('.categories').hidden = true;
+  if (!tabs.length) categories.hidden = true;
   for (const [index, tab] of tabs.entries()) {
-    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('click', () => navigate(tab));
     tab.addEventListener('keydown', (ev) => {
       const next = {
         ArrowLeft: (index + tabs.length - 1) % tabs.length,
@@ -219,30 +285,36 @@
       }[ev.key];
       if (!Number.isInteger(next)) return;
       ev.preventDefault();
-      selectTab(tabs[next]);
+      navigate(tabs[next]);
       tabs[next].focus({ preventScroll: true });
     });
   }
   for (const b of buttons('[data-jump]'))
     b.addEventListener('click', () => {
+      if (server.open && b.getAttribute('aria-expanded') === 'true') {
+        server.open = false;
+        jumpFocus();
+        return;
+      }
       const k = b.dataset.jump,
         disk = volumes.includes(k);
       server.open = true;
+      if (!disk) systemMetric = k === 'memory' ? 'memory' : 'cpu';
       selectTab(el(disk ? 'storage-tab' : 'system-tab'));
       if (disk) {
         selected = k;
         capacity();
+        jumpFocus();
         el(k).focus({ preventScroll: true });
       } else {
-        selectChart(k === 'memory' ? 'memory' : 'cpu');
         el('processor').focus({ preventScroll: true });
       }
-      reveal(disk ? server : el('processor'));
+      reveal(disk ? el(k) : server, disk ? 'center' : 'start');
     });
   document.querySelector('#server > summary').addEventListener('click', () => {
     if (!server.open)
       requestAnimationFrame(() => {
-        if (server.open) reveal(el('metrics'));
+        if (server.open) reveal(server);
       });
   });
   el('source-toggle').addEventListener('click', () => {
@@ -254,32 +326,44 @@
 
   // One coordinate system for the chart, pointer, touch and keyboard scrubber.
   const slider = el('scrub');
+  const charts = {
+    cpu: ['CPU activity', 'CPU busy', 'tide'],
+    memory: ['Memory usage', 'memory used', 'ram-tide'],
+    temperature: ['CPU temperature', 'CPU temperature', 'sun-tide'],
+    network: ['Host traffic', 'network', 'tide'],
+  };
   let samples = [],
+    sent = [],
     ceiling = 10,
     inspecting = null,
     newestTime = 0,
-    metric = 'cpu';
+    metric;
   function selectChart(key) {
     metric = key;
     inspecting = null;
-    const ram = key === 'memory';
+    const [title, label, fill] = charts[key];
+    if (key !== 'network') systemMetric = key;
     choose('[data-chart]', document.querySelector('[data-chart="' + key + '"]'));
-    put('activity-title', ram ? 'Memory usage' : 'CPU activity');
-    el('processor').classList.toggle('memory-chart', ram);
-    el('area').setAttribute('fill', ram ? 'url(#ram-tide)' : 'url(#tide)');
-    slider.setAttribute('aria-label', ram ? 'Inspect memory sample' : 'Inspect CPU sample');
+    put('activity-title', title);
+    el('processor').classList.toggle('memory-chart', key === 'memory');
+    el('processor').classList.toggle('thermal', key === 'temperature');
+    el('area').setAttribute('fill', 'url(#' + fill + ')');
+    slider.setAttribute('aria-label', 'Inspect ' + label + ' sample');
+    jumpFocus();
     chart();
   }
-  for (const button of buttons('[data-chart]')) {
+  for (const button of systemCharts)
     button.addEventListener('click', () => selectChart(button.dataset.chart));
-  }
+  const bits = (v) => compact(v, 'bit/s');
   function reading(value) {
     if (metric === 'cpu') return decimal(value) + '%';
+    if (metric === 'temperature') return fixed(value) + ' °C';
+    if (metric === 'network') return bits(value);
     return (value > 0 && value < 0.01 ? '<0.01' : value.toFixed(2)) + ' GiB';
   }
-  const point = (index) => [
-    samples.length < 2 ? 800 : (800 * index) / (samples.length - 1),
-    144 * (1 - samples[index] / ceiling),
+  const point = (series, i) => [
+    series.length < 2 ? 800 : (800 * i) / (series.length - 1),
+    144 * (1 - series[i] / ceiling),
   ];
   const ago = (seconds) =>
     seconds === 0
@@ -287,53 +371,117 @@
       : (seconds >= 60 ? Math.floor(seconds / 60) + 'm ' : '') +
         (seconds % 60 ? (seconds % 60) + 's ' : '') +
         'ago';
+  function mark(id, series, index) {
+    const [x, y] = point(series, index);
+    el(id).style.left = x / 8 + '%';
+    el(id).style.top = y / 1.44 + '%';
+    return x;
+  }
   function marker(index) {
     if (!samples.length) return;
-    const [x, y] = point(index);
+    const x = mark('pin', samples, index);
     const stamp = ago((samples.length - 1 - index) * period);
-    put('chart-when', stamp);
     const value = reading(samples[index]);
-    put('chart-now', value);
+    let description = value + ' ' + charts[metric][1];
+    if (metric === 'network') {
+      mark('pin-out', sent, index);
+      put('net-when', stamp);
+      put('receive', value);
+      put('send', bits(sent[index]));
+      description = value + ' incoming, ' + bits(sent[index]) + ' outgoing';
+    } else {
+      put('chart-when', stamp);
+      put('chart-now', value);
+    }
     slider.value = String(index);
-    slider.setAttribute(
-      'aria-valuetext',
-      stamp + ', ' + value + (metric === 'cpu' ? ' CPU busy' : ' memory used'),
-    );
-    el('pin').style.left = x / 8 + '%';
-    el('pin').style.top = y / 1.44 + '%';
+    slider.setAttribute('aria-valuetext', stamp + ', ' + description);
+    const past = index !== samples.length - 1;
+    show('sample-time', past);
+    if (past) {
+      const time = new Date((newestTime - period * (samples.length - 1 - index)) * 1000);
+      put(
+        'sample-time',
+        '≈ ' +
+          time.toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hourCycle: 'h23',
+          }),
+      );
+      el('sample-time').style.left = 'clamp(2.75rem, ' + x / 8 + '%, 100% - 2.75rem)';
+      el('sample-time').classList.toggle(
+        'below',
+        Math.max(samples[index], sent[index] || 0) > ceiling * 0.58,
+      );
+    }
     el('cursor').setAttribute('d', index === samples.length - 1 ? '' : 'M' + x + ' 0V144');
   }
+  function trace(series, id, fill) {
+    const line =
+      series.length < 2
+        ? ''
+        : series
+            .map(
+              (_, i) =>
+                (i ? 'L' : 'M') +
+                point(series, i)
+                  .map((n) => n.toFixed(2))
+                  .join(' '),
+            )
+            .join('');
+    el(id).setAttribute('d', line);
+    el(fill).setAttribute('d', line ? line + 'L800 144H0Z' : '');
+  }
+  function scale(peak) {
+    if (metric === 'memory') return Math.max(1, Math.ceil(peak * 2) / 2);
+    if (metric === 'network') {
+      const magnitude = 10 ** Math.floor(Math.log10(Math.max(10, peak)));
+      return [1, 1.2, 1.6, 2, 3, 4, 6, 8, 10].find((n) => n * magnitude >= peak) * magnitude;
+    }
+    if (metric === 'temperature') return Math.max(20, Math.ceil(peak / 10) * 10);
+    return [5, 10, 20, 40, 60, 80, 100].find((v) => v >= peak);
+  }
   function chart() {
+    if (!metric) return;
     const ram = metric === 'memory',
+      network = metric === 'network',
       source = current[metric];
     newestTime = packet?.sources?.[metric]?.last || 0;
-    const series = source?.samples ?? (ram && source ? [source.used] : []);
-    samples = series
-      .slice(-(Math.floor((minutes * 60) / period) + 1))
-      .map((v) => (ram ? v / GiB : v));
+    const fallback = !source ? [] : network ? [[source.rx, source.tx]] : [source.used];
+    const series = (source?.samples ?? fallback).slice(-(Math.floor((minutes * 60) / period) + 1));
+    samples = series.map((v) => (ram ? v / GiB : network ? v[0] : v));
+    sent = network ? series.map((v) => v[1]) : [];
     const n = samples.length,
-      peak = n ? Math.max(...samples) : 0;
-    ceiling = ram
-      ? Math.max(1, Math.ceil(peak * 2) / 2)
-      : [5, 10, 20, 40, 60, 80, 100].find((v) => v >= peak);
-    const line = n < 2 ? '' : samples.map((v, i) => (i ? 'L' : 'M') + point(i).join(' ')).join('');
-    el('trace').setAttribute('d', line);
-    el('area').setAttribute('d', line ? line + 'L800 144H0Z' : '');
+      peak = Math.max(0, ...samples);
+    ceiling = scale(Math.max(peak, ...sent));
+    trace(samples, 'trace', 'area');
+    trace(sent, 'trace-out', 'area-out');
     el('cursor').setAttribute('d', '');
     slider.max = String(Math.max(0, n - 1));
     slider.disabled = n < 2;
     show('pin', n > 1);
-    put('chart-state', n < 2 ? (n ? 'Waiting for the next sample' : statesNow[metric]) : '');
-    const unit = ram ? ' GiB' : '%';
-    put('y-max', ceiling + unit);
-    put('y-mid', ceiling / 2 + unit);
-    put('y-zero', '0' + unit);
+    show('pin-out', network && n > 1);
+    show('sample-time', false);
+    put('chart-state', n < 2 ? (n ? 'Waiting for the next sample' : statesNow[metric] || '') : '');
+    const unit = ram ? ' GiB' : metric === 'temperature' ? ' °C' : '%';
+    const axis = (v) => (network ? bits(v) : v + unit);
+    put('y-max', n > 1 ? axis(ceiling) : '');
+    put('y-mid', n > 1 ? axis(ceiling / 2) : '');
+    put('y-zero', n > 1 ? axis(0) : '');
     put('x-start', n > 1 ? ago(period * (n - 1)) : '');
     put('x-middle', n > 4 ? ago(period * Math.floor((n - 1) / 2)) : '');
-    put('chart-avg', n ? reading(samples.reduce((a, b) => a + b, 0) / n) : '—');
-    put('chart-peak', n ? reading(peak) : '—');
+    put('x-end', n > 1 ? 'Now' : '');
+    if (network) {
+      put('rx-max', n ? bits(peak) : '—');
+      put('tx-max', n ? bits(Math.max(...sent)) : '—');
+    } else {
+      put('chart-avg', n ? reading(samples.reduce((a, b) => a + b, 0) / n) : '—');
+      put('chart-peak', n ? reading(peak) : '—');
+    }
     if (!n) {
-      put('chart-now', '—');
+      for (const id of ['receive', 'send', 'chart-now']) put(id, '—');
+      put('net-when', '');
       put('chart-when', 'Now');
       inspecting = null;
       slider.removeAttribute('aria-valuetext');
@@ -383,9 +531,9 @@
       chart();
     });
 
-  // Every ring represents a distribution. An empty set leaves an unfilled track.
+  // Keep the legend buttons and focus in place when a new snapshot arrives.
   const svgNS = 'http://www.w3.org/2000/svg';
-  function distribution(id, unit, rows, available) {
+  function createDial(id, unit, rows) {
     const data = el(id);
     const key = document.createElement('div'),
       dial = document.createElement('div');
@@ -402,39 +550,136 @@
       return c;
     }
     circle().setAttribute('class', 'rail');
-    const total = available ? rows.reduce((sum, [, n]) => sum + n, 0) : 0;
     const readout = document.createElement('strong'),
       caption = document.createElement('small');
-    readout.textContent = available ? total : '—';
-    caption.textContent = unit;
     dial.append(ring, readout, caption);
-    let offset = 0;
-    for (const [label, n, color] of rows) {
-      const row = document.createElement('div'),
-        item = document.createElement('span');
+    data.append(dial, key);
+    let total = 0,
+      selected = null,
+      preview = null;
+    const entries = rows.map(([label, color]) => {
+      const button = document.createElement('button');
+      button.type = 'button';
       const dot = document.createElement('i'),
         num = document.createElement('b');
+      const name = document.createElement('span'),
+        arc = circle();
+      arc.setAttribute('stroke', color);
       dot.style.backgroundColor = color;
-      item.className = 'item';
-      item.textContent = label;
-      num.textContent = available ? n : '—';
-      // Accessible text and visual ordering both read as a count with its state.
-      row.append(dot, num, document.createTextNode(' '), item);
-      key.append(row);
-      if (n && available) {
-        const pct = (n * 100) / total,
-          c = circle();
-        c.setAttribute('stroke', color);
-        c.setAttribute(
+      name.className = 'item';
+      name.textContent = label;
+      const detail = document.createElement('span');
+      detail.className = 'sr';
+      button.append(dot, name, document.createTextNode(' '), num, detail);
+      key.append(button);
+      function toggle() {
+        if (!total) return;
+        selected = selected === label ? null : label;
+        preview = null;
+        highlight();
+      }
+      button.addEventListener('click', toggle);
+      button.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') {
+          preview = label;
+          highlight();
+        }
+      });
+      button.addEventListener('pointerleave', () => {
+        preview = null;
+        highlight();
+      });
+      button.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && (preview || selected)) {
+          event.stopPropagation();
+          preview = selected = null;
+          highlight();
+        }
+      });
+      return { label, button, arc, num, detail, toggle };
+    });
+    // The full-size legend controls double as keyboard alternatives for thin arcs.
+    // Hit test by angle so touch has a wider band than the painted stroke.
+    function segment(event) {
+      if (!total) return;
+      const bounds = dial.getBoundingClientRect();
+      const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+      const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+      if (Math.hypot(x, y) < 0.29) return;
+      const position = ((Math.atan2(x, -y) / (Math.PI * 2) + 1) % 1) * 100;
+      return entries.find((item) => item.share && position < item.end);
+    }
+    dial.addEventListener('pointermove', (event) => {
+      if (event.pointerType !== 'mouse') return;
+      const label = segment(event)?.label ?? null;
+      if (preview === label) return;
+      preview = label;
+      highlight();
+    });
+    dial.addEventListener('pointerleave', () => {
+      preview = null;
+      highlight();
+    });
+    dial.addEventListener('click', (event) => {
+      const item = segment(event);
+      if (item) {
+        item.toggle();
+        item.button.focus({ preventScroll: true });
+      }
+    });
+    function highlight() {
+      const chosen = total && entries.find((e) => e.label === (preview || selected));
+      readout.textContent = chosen ? percent(chosen.share) : (total ?? '—');
+      caption.textContent = chosen ? chosen.label : unit;
+      dial.classList.toggle('inspecting', !!chosen);
+      for (const item of entries) {
+        item.button.setAttribute('aria-pressed', String(item.label === selected));
+        item.arc.classList.toggle('muted', !!chosen && item !== chosen);
+        item.button.classList.toggle('emphasis', item === chosen);
+      }
+    }
+    return (values) => {
+      total = values ? entries.reduce((sum, e) => sum + values[e.label], 0) : null;
+      dial.classList.toggle('populated', !!total);
+      if (!total) selected = preview = null;
+      let offset = 0;
+      for (const item of entries) {
+        const { label, num, button, arc } = item;
+        const n = values?.[label];
+        const pct = total ? (100 * n) / total : 0;
+        item.share = pct;
+        num.textContent = n ?? '—';
+        button.setAttribute('aria-disabled', String(!total));
+        button.tabIndex = total ? 0 : -1;
+        item.detail.textContent = total
+          ? ', ' + percent(pct) + ' of ' + total + ' ' + unit
+          : values
+            ? ''
+            : ' unavailable';
+        arc.setAttribute(
           'stroke-dasharray',
           (pct === 100 ? 100 : Math.max(pct * 0.84, pct - 1.6)) + ' 100',
         );
-        c.setAttribute('stroke-dashoffset', -offset);
+        arc.setAttribute('stroke-dashoffset', -offset);
         offset += pct;
+        item.end = offset;
       }
-    }
-    data.replaceChildren(dial, key);
+      highlight();
+    };
   }
+  const sessions = createDial('sessions', 'sessions', [
+    ['playing', '#ffb454'],
+    ['paused', '#9bceff'],
+    ['buffering', '#d7adff'],
+    ['other', '#768da7'],
+  ]);
+  const torrents = createDial('counts', 'torrents', [
+    ['downloading', '#65e4ed'],
+    ['seeding', '#9bbfff'],
+    ['queued', '#c7acfa'],
+    ['checking', '#ffd18d'],
+    ['stopped', '#768da7'],
+  ]);
   function applications() {
     const { plex: p, transmission: t, torrents: q } = current;
     if (el('plex-status')) {
@@ -455,17 +700,7 @@
       }
       el('plex-status').toggleAttribute('data-on', !!p?.playing);
       put('plex-status', activity);
-      distribution(
-        'sessions',
-        'sessions',
-        [
-          ['playing', p?.playing, '#ffb454'],
-          ['paused', p?.paused, '#9bceff'],
-          ['buffering', p?.buffering, '#d7adff'],
-          ['other', p?.other, '#768da7'],
-        ],
-        !!p,
-      );
+      sessions(p);
       put(
         'media',
         p
@@ -482,18 +717,7 @@
       show('transfer-state', !t);
       put('transfer-state', statesNow.transmission);
       for (const direction of ['down', 'up']) put(direction, t ? compact(t[direction], 'B/s') : '');
-      distribution(
-        'counts',
-        'torrents',
-        [
-          ['downloading', q?.downloading, '#65e4ed'],
-          ['seeding', q?.seeding, '#9bbfff'],
-          ['queued', q?.queued, '#c7acfa'],
-          ['checking', q?.checking, '#ffd18d'],
-          ['stopped', q?.stopped, '#768da7'],
-        ],
-        !!q,
-      );
+      torrents(q);
       put(
         'totals',
         t
@@ -502,12 +726,19 @@
       );
     }
   }
-  const strip = el('memory-strip');
-  for (let i = 0; i < 36; i++) strip.append(document.createElement('i'));
+  for (const id of ['memory-strip', 'swap-strip'])
+    for (let i = 0; i < 36; i++) el(id).append(document.createElement('i'));
+  function allocation(id, fraction) {
+    Array.from(el(id).children).forEach((e, i) => {
+      const fill = Math.min(1, Math.max(0, fraction * 36 - i));
+      e.style.setProperty('--fill', fill * 100 + '%');
+    });
+  }
   function host() {
-    const { cpu, memory, network, uptime } = current;
+    const { cpu, memory, temperature, pressure, swap, uptime } = current;
     put('cpu', cpu ? percent(cpu.busy) : '—');
     put('cpu-note', cpu ? 'Busy' : statesNow.cpu);
+    put('heat-note', cpu && temperature ? ' · ' + fixed(temperature.celsius) + ' °C' : '');
     const history = cpu?.samples || [];
     const scale = Math.max(10, ...history);
     el('trend').firstElementChild.setAttribute(
@@ -524,6 +755,9 @@
             )
             .join(' '),
     );
+    const spark = el('trend').firstElementChild.getAttribute('d');
+    const start = 140 - ((history.length - 1) * 140) / (maxSamples - 1);
+    el('trend').lastElementChild.setAttribute('d', spark ? spark + 'L140 28H' + start + 'Z' : '');
     const ram = memory ? (memory.used * 100) / memory.total : null;
     put('ram', memory ? percent(ram) : '—');
     put(
@@ -535,9 +769,12 @@
     put('ram-used', memory ? size(memory.used) + ' used' : statesNow.memory);
     put('ram-free', memory ? size(memory.total - memory.used) + ' available' : '');
     bar('ram-bar', ram);
-    Array.from(strip.children).forEach((e, i) =>
-      e.classList.toggle('filled', ram !== null && i < Math.round(ram * 0.36)),
-    );
+    allocation('memory-strip', ram / 100);
+    allocation('swap-strip', swap?.total ? swap.used / swap.total : 0);
+    put('swap-used', !swap ? statesNow.swap : swap.total ? size(swap.used) + ' used' : 'No swap');
+    put('swap-free', swap?.total ? size(swap.total - swap.used) + ' free' : '');
+    for (const key of ['cpu', 'memory', 'io'])
+      put('psi-' + key, pressure ? Number(pressure[key].toFixed(2)) + '%' : statesNow.pressure);
     if ('uptime' in labels)
       put(
         'uptime',
@@ -548,8 +785,6 @@
                 ? Math.floor(uptime / 86400) + 'd ' + Math.floor((uptime % 86400) / 3600) + 'h'
                 : Math.floor(uptime / 3600) + 'h ' + Math.floor((uptime % 3600) / 60) + 'm'),
       );
-    put('receive', network ? compact(network.rx, 'bit/s') : statesNow.network);
-    put('send', network ? compact(network.tx, 'bit/s') : statesNow.network);
     chart();
   }
 
@@ -594,6 +829,22 @@
     statesNow = states;
     const total = Object.keys(labels).length;
     const ready = Object.values(states).filter((s) => !s).length;
+    const initial = !packet && !failed;
+    put(
+      'signal',
+      initial
+        ? 'Loading'
+        : ready === total
+          ? document.querySelector('.demo')
+            ? 'Demo'
+            : 'Live'
+          : ready > 0
+            ? 'Partial'
+            : Object.values(states).includes('Stale')
+              ? 'Stale'
+              : 'No data',
+    );
+    el('signal').classList.toggle('partial', ready < total && !initial);
     put('source-state', ready + ' / ' + total + ' current');
     el('source-state').classList.toggle('partial', ready < total);
     capacity();
@@ -620,7 +871,7 @@
       if (!response.ok || !response.headers.get('Content-Type')?.startsWith('application/json'))
         throw Error();
       const raw = await response.text();
-      if (raw.length > 16384) throw Error();
+      if (raw.length > 32768) throw Error();
       const next = JSON.parse(raw);
       if (
         next.version !== 1 ||
@@ -662,7 +913,7 @@
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) visibility();
   });
-  if (!('cpu' in labels) && 'memory' in labels) selectChart('memory');
+  selectTab(tabs[0]);
   el('metrics').hidden = false;
   render();
   poll();
