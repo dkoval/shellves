@@ -80,7 +80,26 @@ Start with `./shellves init --profile server`. Skip this section for a static-on
 | `low_percent` | 5 | 0–100 percent available |
 | `low_gib` | 25 | 0–1048576 GiB available |
 
-`[widgets]` supports six independent booleans. Each defaults to true. Use `cpu`, `memory`, `network`, `uptime`, `storage`, and `apps`. With telemetry on, at least one source must be configured. Disabled sources are excluded from collection and the snapshot. Set `apps = false` for plain shortcuts without app probes. A card with no integration is always a plain link. To use one live app and one plain card, set only the first app's integration.
+Under `[widgets]`, the switches `cpu`, `memory`, `network`, `uptime`, `storage` and `apps` default to true. With telemetry on, enable at least one source. Disabled sources are excluded from collection and the snapshot. Set `apps = false` for plain shortcuts without app probes. A card with no integration is always a plain link. To use one live app and one plain card, set only the first app's integration.
+
+### Optional sensors
+
+Edit the existing `[widgets]` table in your server TOML to opt into any of these readings. Each defaults to false. They share the host sampling interval.
+
+```toml
+[widgets]
+temperature = true
+pressure = true
+swap = true
+```
+
+| Switch | Where to look | What the host needs |
+| --- | --- | --- |
+| `temperature` | CPU summary and System → Temp | Readable Intel `coretemp` package or AMD `k10temp` Tdie input |
+| `pressure` | System → Resource pressure | Linux PSI counters for CPU, memory and I/O in `/proc/pressure` |
+| `swap` | System → Swap | SwapTotal and SwapFree in `/proc/meminfo`. A measured zero capacity displays “No swap”. |
+
+Set a switch back to false to remove it. Each is independent, so disabling CPU activity alone leaves an explicitly enabled temperature sensor visible. Run `./shellves check` and follow the [upgrade procedure](install.md#upgrade-rollback-and-removal). An unavailable sensor leaves the other readings and links usable. Leave unsupported sensors disabled. No additional packages or device permissions are needed.
 
 ## Storage
 

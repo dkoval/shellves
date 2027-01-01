@@ -110,13 +110,26 @@ def metrics(cfg):
         disk=cfg["storage_seconds"],
         refresh=cfg["refresh_seconds"],
     )
-    flags = {k: k in labels for k in ("cpu", "memory", "uptime", "network", "plex", "transmission")}
+    flags = {
+        k: k in labels
+        for k in (
+            "cpu",
+            "memory",
+            "uptime",
+            "network",
+            "temperature",
+            "swap",
+            "pressure",
+            "plex",
+            "transmission",
+        )
+    }
     flags.update(
-        system=any(k in labels for k in ("cpu", "memory", "network")),
+        system=any(k in labels for k in ("cpu", "memory", "temperature", "swap", "pressure")),
         apps="plex" in labels or "transmission" in labels,
         storage=bool(volumes),
-        chart="cpu" in labels or "memory" in labels,
-        pair="network" in labels or "memory" in labels,
+        chart=any(k in labels for k in ("cpu", "memory", "temperature", "network")),
+        pair="swap" in labels or "memory" in labels,
     )
     hidden = {f"show_{k}": "" if v else "hidden" for k, v in flags.items()}
     return template(
@@ -124,7 +137,7 @@ def metrics(cfg):
         settings=html.escape(json.dumps(settings, separators=(",", ":"))),
         drives="".join(drives),
         volume_summaries="".join(groups),
-        host_group=hidden["show_chart"],
+        host_group="" if "cpu" in labels or "memory" in labels else "hidden",
         plex_title=html.escape(labels.get("plex", "")),
         transmission_title=html.escape(labels.get("transmission", "")),
         **hidden,
@@ -152,6 +165,11 @@ def build(cfg, folder, live, native, demo):
     write(folder, "home.css", css)
     if dynamic:
         copy(folder, WEB / "telemetry.js")
+        if cfg["widgets"]["cpu"] or cfg["widgets"]["temperature"]:
+            copy(folder, WEB / "chip.webp")
+        for asset in ("memory", "network"):
+            if cfg["widgets"][asset]:
+                copy(folder, WEB / (asset + ".webp"))
         if cfg["volumes"] and cfg["widgets"]["storage"]:
             for f in ("drive-ice.webp", "drive-amber.webp"):
                 copy(folder, WEB / f)

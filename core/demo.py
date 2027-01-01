@@ -19,10 +19,25 @@ def sample(cfg):
     n = math.ceil(180 / step)
     cpu = [round(12 + 4 * math.sin(i / 2) + 17 * math.sin(i / 5) ** 12, 2) for i in range(n)]
     ram = [int((4.6 + 0.25 * math.sin(i / 4)) * 2**30) for i in range(n)]
+    temperatures = [round(36 + 0.53 * v + 1.8 * math.sin(i / 4)) for i, v in enumerate(cpu)]
+    traffic = [
+        [
+            round(
+                1e6
+                * (56 + 12 * math.cos(i * 0.72) + 34 * math.sin(i / 5) ** 8 + 6 * math.sin(i * 1.6))
+            ),
+            round(1e6 * (18 + 9 * math.sin(i * 1.1) + 14 * math.sin(i / 3) ** 6)),
+        ]
+        for i in range(n)
+    ]
+    traffic[-1] = [89300000, 23600000]
     values = {
         "cpu": dict(busy=cpu[-1], samples=cpu),
         "memory": dict(used=ram[-1], total=12 * 2**30, samples=ram),
-        "network": dict(rx=89300000, tx=23600000),
+        "temperature": dict(celsius=temperatures[-1], samples=temperatures),
+        "pressure": dict(cpu=2.15, memory=0.04, io=0.86),
+        "swap": dict(total=4 * 2**30, used=384 * 2**20),
+        "network": dict(rx=traffic[-1][0], tx=traffic[-1][1], samples=traffic),
         "uptime": 293880,
         "plex": dict(playing=2, transcoding=1, video=2, music=0, paused=1, buffering=0, other=0),
         "transmission": dict(down=12500000, up=4800000, received=8500000000, sent=2400000000),

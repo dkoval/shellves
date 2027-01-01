@@ -26,6 +26,10 @@ network = true
 uptime = true
 storage = true
 apps = true
+# Optional aggregates. Enable only the readings you want to share.
+temperature = false   # Intel package or AMD Tdie
+pressure = false      # Linux /proc/pressure
+swap = false
 
 [[apps]]
 name = "Plex"

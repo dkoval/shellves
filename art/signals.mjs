@@ -25,9 +25,9 @@ const make = async (warm) => {
       '<path d="' +
       d +
       '" stroke="url(#fade)" stroke-width="' +
-      (i % 8 ? 0.56 : 1.04) +
+      (i % 8 ? 0.73 : 1.19) +
       '" opacity="' +
-      (0.25 + 0.52 * t * t).toFixed(2) +
+      (0.35 + 0.54 * t * t).toFixed(2) +
       '"/>'
     );
   });
@@ -96,6 +96,9 @@ const make = async (warm) => {
     '" stop-opacity="0"/></radialGradient></defs>' +
     '<ellipse cx="230" cy="82" rx="162" ry="88" fill="url(#h)"/>' +
     '<g fill="none">' +
+    (warm
+      ? '<path stroke="url(#fade)" stroke-width="1.5" d="M-10 110 245 84 475 74"/><path stroke="#ffba45" opacity=".58" d="M-8 126 245 85 475 91"/>'
+      : '<path stroke="url(#fade)" stroke-width="1.4" d="M-10 108C83 147 130 36 237 88S384 78 480 95"/>') +
     stream +
     wakes +
     '</g>' +
