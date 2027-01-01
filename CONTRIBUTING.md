@@ -20,6 +20,6 @@ Run `./shellves demo` for synthetic data or `./shellves preview` to try your own
 - Use synthetic data for fixtures and screenshots. Check the diff for real hostnames, paths, credentials and generated output.
 - Explain the change, list the checks you ran and mention any checks you skipped.
 
-## Using Claude Code
+## Using AI coding assistants
 
-Start with [CLAUDE.md](CLAUDE.md) for the architecture and commands. Review generated changes and run the same checks before submitting.
+If you use a coding assistant, point it to [AGENTS.md](AGENTS.md) for the project layout, local commands and privacy guidelines. Review generated changes and run the same checks before submitting.
