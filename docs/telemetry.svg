@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="304" viewBox="0 0 840 304" role="img" aria-labelledby="title description">
+  <title id="title">How Shellves delivers live readings</title>
+  <desc id="description">On the Linux server, a collector combines system and storage readings with optional app activity. It writes one JSON snapshot. Each browser reads it through nginx and draws its own cards and charts.</desc>
+  <defs>
+    <linearGradient id="sky" x2="1" y2="1">
+      <stop stop-color="#10283e"/>
+      <stop offset="1" stop-color="#071220"/>
+    </linearGradient>
+    <linearGradient id="area" x2="0" y2="1">
+      <stop stop-color="#63e6ff" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#63e6ff" stop-opacity="0"/>
+    </linearGradient>
+    <path id="arrow" d="m-8-7 8 7-8 7"/>
+    <style>
+      text { font-family: system-ui, sans-serif; font-weight: 600; font-size: 19px; fill: #f0f7ff }
+      .caption { fill: #b7cde0; font-size: 16px; font-weight: 400 }
+      .label { font-size: 21px }
+      .compact { display: none }
+      @media (max-width: 625px) {
+        .wide { display: none }
+        .compact { display: inline }
+        .step { transform: translateY(8px) }
+        text, .label { font-size: 28px }
+      }
+      @media (max-width: 420px) {
+        text, .label { font-size: 32px }
+        .detail { font-size: 28px }
+      }
+    </style>
+  </defs>
+  <rect x="1" y="1" width="838" height="302" rx="20" fill="url(#sky)" stroke="#29435b" stroke-width="2"/>
+  <path d="M600 2v300M2 68h836" stroke="#30495d" stroke-width="1.5"/>
+  <g fill="none" stroke="#85def6" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(28 22)">
+      <rect width="25" height="10" rx="3"/><rect y="14" width="25" height="10" rx="3"/>
+      <path d="M5 5h1m-1 14h1"/>
+    </g>
+    <g transform="translate(626 23)">
+      <rect width="27" height="22" rx="3"/><path d="M0 7h27M5 3.5h1"/>
+    </g>
+  </g>
+  <text class="label" x="68" y="44">Linux server</text>
+  <text class="label wide" x="667" y="44">Each browser</text>
+  <text class="label compact" x="667" y="44">Browser</text>
+
+  <!-- The dashed input represents optional app activity. -->
+  <g fill="none" stroke="#86d4eb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M196 132h20q12 0 12 12v18"/>
+    <path d="M196 236h20q12 0 12-12v-62" stroke="#ffc175" stroke-dasharray="6 7"/>
+    <path d="M228 162h37m116 0h62m108 0h80"/>
+    <use href="#arrow" x="265" y="162"/><use href="#arrow" x="443" y="162"/><use href="#arrow" x="631" y="162"/>
+    <circle cx="228" cy="162" r="4" fill="#86d4eb"/>
+  </g>
+  <g text-anchor="middle">
+    <rect x="24" y="91" width="172" height="82" rx="13" fill="#122d43" stroke="#416881" stroke-width="1.6"/>
+    <rect x="24" y="195" width="172" height="82" rx="13" fill="#2c2826" stroke="#8c6947" stroke-width="1.6"/>
+    <g class="wide">
+      <text x="110" y="128">Host metrics</text>
+      <text x="110" y="151" class="caption">System and disks</text>
+      <text x="110" y="232">Optional apps</text>
+      <text x="110" y="255" class="caption">Plex · Transmission</text>
+    </g>
+    <g class="compact">
+      <text x="110" y="125">Host</text><text class="detail" x="110" y="161">+ disks</text>
+      <text x="110" y="229">Apps</text><text class="detail" x="110" y="265">(optional)</text>
+    </g>
+
+    <!-- Collector and the single shared snapshot -->
+    <g stroke="#76eafa" stroke-linejoin="round" stroke-linecap="round">
+      <circle cx="323" cy="162" r="46" fill="#112f42" stroke-opacity=".4" stroke-width="2"/>
+      <circle cx="323" cy="162" r="36" fill="#154358" stroke-opacity=".23"/>
+      <path d="M297 162h13l7-15 10 31 7-16h15" stroke-width="4" fill="none"/>
+    </g>
+    <g stroke="#bcaeff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M474 122h33l21 21v51q0 8-8 8h-46q-8 0-8-8v-64q0-8 8-8z" fill="#252946"/>
+      <path d="M507 122v16q0 5 5 5h16M488 154q-5 0-5 5v6l-5 5 5 5v6q0 5 5 5m18-32q5 0 5 5v6l5 5-5 5v6q0 5-5 5" fill="none"/>
+    </g>
+    <text class="step" x="323" y="243">Collector</text>
+    <text class="step" x="497" y="243">Snapshot</text>
+    <g class="wide">
+      <text x="323" y="267" class="caption">Python service</text>
+      <text x="497" y="267" class="caption">JSON via nginx</text>
+    </g>
+
+    <!-- The two lines represent incoming and outgoing network traffic. -->
+    <rect x="646" y="113" width="148" height="98" rx="11" fill="#0b1c2c" stroke="#4a6981" stroke-width="2"/>
+    <path d="M659 140h122m-122 28h122m-122 28h122" fill="none" stroke="#375569" stroke-dasharray="3 4"/>
+    <path d="M659 168l16-9 13 3 19-30 14 14 15 1 11 15 16-8 18 2v43H659z" fill="url(#area)"/>
+    <g fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M659 168l16-9 13 3 19-30 14 14 15 1 11 15 16-8 18 2" stroke="#76eafa"/>
+      <path d="M659 191l16-9 13 2 19-7 14 5 15 7 11 2 16-13 18 2" stroke="#bcaeff" stroke-dasharray="5 6"/>
+    </g>
+    <circle cx="781" cy="156" r="4" fill="#76eafa"/><circle cx="781" cy="180" r="4" fill="#bcaeff"/>
+    <g class="wide">
+      <text x="720" y="243">Cards and charts</text>
+      <text x="720" y="267" class="caption">Rendered locally</text>
+    </g>
+    <text class="compact step" x="720" y="243">Charts</text>
+  </g>
+</svg>

@@ -6,7 +6,7 @@ Organize and launch up to 64 self-hosted apps from one start page. Keep favorite
 
 Build a static dashboard from one TOML file and serve it anywhere you can host HTML. On Linux, you can add read-only monitoring for CPU, memory, network traffic, and storage.
 
-[Try the demo](#try-it-locally) · [Build your launcher](#make-it-yours) · [Choose a deployment](#choose-a-deployment) · [Configuration](docs/configuration.md)
+[Try the demo](#try-it-locally) · [Build your launcher](#make-it-yours) · [Choose a deployment](#choose-a-deployment) · [Live monitoring](#how-live-monitoring-works) · [Configuration](docs/configuration.md)
 
 ![Shellves Apps view with a search field, group filters, and shortcuts for photos, files, home automation, and other services](docs/apps.webp)
 
@@ -78,6 +78,18 @@ Swipe between pages, pick a page number, or [switch to continuous scrolling](doc
 Shellves bundles its fonts and artwork and runs without a database. Shortcuts work with JavaScript disabled. Search, filters, and live charts use JavaScript.
 
 **Keep the native dashboard on a trusted network.** It has no separate login. Everyone who can reach it can read the enabled metrics. Keep credentials out of TOML and the web root. See the [privacy guide](docs/privacy.md).
+
+## How live monitoring works
+
+With monitoring enabled on Linux, Shellves collects readings even when the dashboard is closed. Each new tab reads the same snapshot without triggering extra requests to your apps.
+
+![Linux metrics and optional app activity feed one collector. Each browser reads the shared JSON snapshot through nginx and draws cards and charts.](docs/telemetry.svg)
+
+1. **The collector** runs as an unprivileged Python service and reads only the sources you enable. By default, it checks host counters every 5 seconds, Plex sessions and Transmission speeds every 10 seconds, and disk space and torrent counts once a minute.
+2. **The snapshot** contains aggregate readings, recent samples, and each source’s last successful update time. The collector replaces this JSON file in one step so browsers never read a partial update. Credentials, media titles, and torrent names stay on the server.
+3. **Your browser** fetches the snapshot from nginx at `/api/telemetry` on page load and about every 10 seconds while the tab is visible. It flags stale readings and draws the cards and charts locally.
+
+For example, the collector compares successive byte counts to calculate network traffic in bits per second. It keeps about three minutes of samples in memory, so a new tab can plot both directions as soon as it loads.
 
 ## Explore server readings
 
