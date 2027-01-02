@@ -1,0 +1,24 @@
+<section id="directory" aria-label="All applications" data-layout="$layout">
+  <div id="tools" hidden>
+    <div id="finder" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+      <input id="find" type="search" autocomplete="off" spellcheck="false" aria-label="Search apps" aria-keyshortcuts="Meta+k Control+k" placeholder="Search apps" autocapitalize="off" enterkeyhint="search">
+      <kbd id="hint" aria-hidden="true">⌘ K</kbd>
+      <button id="clear" hidden aria-label="Clear search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div id="filters" role="group" aria-label="Filter by group"></div>
+  </div>
+  <p id="matches" role="status" class="sr"></p>
+  <nav id="results" aria-label="App shortcuts">$cards</nav>
+  <div id="page-controls" role="navigation" aria-label="App pages" hidden>
+    <button id="prev" aria-controls="results" aria-label="Previous app page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14.75 5.5 8.25 12l6.5 6.5"/></svg></button>
+    <div id="pages"></div>
+    <button id="next" aria-controls="results" aria-label="Next app page"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9.25 5.5 6.5 6.5-6.5 6.5"/></svg></button>
+  </div>
+  <div id="empty" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M8 10.5h5"/></svg>
+    <h2>No matching apps</h2>
+    <p id="suggest"></p>
+    <button id="reset">Show all apps</button>
+  </div>
+</section>

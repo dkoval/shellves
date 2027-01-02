@@ -105,12 +105,22 @@ async function standard(browser, engine, url) {
           .webp({ quality: 90 })
           .toFile('docs/' + (width === 1440 ? 'desktop' : 'mobile') + '.webp');
       }
+      if (shots && engine === 'chromium' && width === 1440) {
+        await p.locator('#browse').click();
+        await sharp(await p.screenshot())
+          .resize({ width: 1152 })
+          .webp({ quality: 90 })
+          .toFile('docs/apps.webp');
+        await p.locator('[data-go=home]').click();
+      }
       await p.locator('[data-jump=memory]').click();
+      assert.equal(new URL(p.url()).hash, '#/server/memory');
       assert.equal(await p.locator('#activity-title').innerText(), 'Memory usage');
       assert.match(await p.locator('#chart-now').innerText(), /GiB/);
       await p.getByRole('slider').focus();
       await p.keyboard.press('Home');
       assert.equal(await p.getByRole('slider').inputValue(), '0');
+      await p.goBack();
       await p.locator('[data-jump=processor]').click();
       assert.equal(await p.locator('#activity-title').innerText(), 'CPU activity');
       await p.locator('[data-chart=temperature]').click();
@@ -164,7 +174,7 @@ async function standard(browser, engine, url) {
       await p.keyboard.press('Home');
       await p.getByRole('tabpanel', { name: 'System' }).waitFor();
       await p.keyboard.press('ArrowLeft');
-      await p.getByRole('tabpanel', { name: 'Apps' }).waitFor();
+      await p.getByRole('tabpanel', { name: 'Activity' }).waitFor();
       const segment = p.getByRole('button', { name: /seeding 4/i });
       await segment.click();
       assert.equal(await segment.getAttribute('aria-pressed'), 'true');
@@ -173,12 +183,195 @@ async function standard(browser, engine, url) {
       await p.keyboard.press('Escape');
       assert.equal(await p.locator('#counts .dial strong').textContent(), '8');
       await inspect(p, width, width === 390);
-      await p.locator('summary').click();
+      await p.locator('[data-go=home]').click();
       await a.click();
       await p.getByRole('heading', { name: 'Demo shortcut' }).waitFor();
       await p.goBack();
       await a.waitFor();
       console.log(engine, width, 'demo OK');
+    } finally {
+      await finish();
+    }
+  }
+}
+
+// Exercise real browser touch dispatch. A horizontal drag must not launch a shortcut.
+async function swipePages(p) {
+  const session = await p.context().newCDPSession(p);
+  try {
+    const grid = await p.locator('#results').boundingBox();
+    const drag = async (start, end) => {
+      const touch = (type, x) =>
+        session.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: type === 'touchEnd' ? [] : [{ x, y: grid.y + 50 }],
+        });
+      await touch('touchStart', start);
+      for (let i = 1; i <= 6; i++) await touch('touchMove', start + ((end - start) * i) / 6);
+      await touch('touchEnd', end);
+    };
+    const left = grid.x + 40,
+      right = grid.x + grid.width - 40;
+    const url = p.url();
+    await drag(right, left);
+    assert.equal(await p.locator('#pages [aria-current]').innerText(), '2');
+    await drag(left, right);
+    assert.equal(await p.locator('#pages [aria-current]').innerText(), '1');
+    assert.equal(p.url(), url);
+  } finally {
+    await session.detach();
+  }
+}
+
+async function library(browser, engine) {
+  // Use real generated pages so a shortcut's native href, custom label and
+  // monitoring state all have to survive the same set of interactions.
+  const source = await readFile('examples/demo.toml', 'utf8');
+  const more = Array.from(
+    { length: 48 },
+    (_, i) =>
+      '[[apps]]\nname="Shelf ' +
+      (i + 17) +
+      '"\nurl="https://app' +
+      (i + 17) +
+      '.example.org/"\n' +
+      'group="Tools"\nsymbol="folder"\ndescription="Example ' +
+      (i + 17) +
+      '"\n',
+  ).join('\n');
+  const config = join(temp, 'library.toml');
+  await writeFile(config, source + '\n' + more);
+  await server(['demo', '--config', config], async (url) => {
+    for (const [width, height, perPage] of [
+      [1440, 900, 12],
+      [768, 1024, 8],
+      [390, 844, 6],
+      [320, 568, 6],
+    ]) {
+      const [p, finish] = await pageFor(browser, url, width, height, { hasTouch: width < 500 });
+      try {
+        const results = p.locator('#results a:visible');
+        const search = p.getByRole('searchbox');
+        const current = p.locator('#pages [aria-current]');
+        await p.waitForFunction(() => document.querySelector('#signal').textContent === 'Demo');
+        assert.equal(await p.locator('.card a:visible').count(), 4);
+        const size = await p.evaluate(() =>
+          performance
+            .getEntriesByType('resource')
+            .concat(performance.getEntriesByType('navigation'))
+            .reduce((n, r) => n + r.decodedBodySize, 0),
+        );
+        assert.ok(size > 0 && size < 500000, 'large directory initial bytes ' + size);
+        assert.ok(
+          await p
+            .locator('.widgets')
+            .evaluate((n) => n.getBoundingClientRect().bottom <= innerHeight + 1),
+        );
+        await p.locator('#browse').click();
+        assert.equal(await results.count(), perPage);
+        const original = p.getByRole('link', { name: 'Transmission', exact: true });
+        assert.equal(await original.getAttribute('href'), '/transmission/');
+        assert.equal(await p.locator('#down').textContent(), '12.5 MB/s');
+        await inspect(p, width, width !== 768);
+        if (engine === 'chromium' && width === 390) await swipePages(p);
+        const next = p.locator('#next');
+        const top = (await next.boundingBox()).y;
+        assert.ok(top + 40 <= height, 'page controls in reach');
+        const seen = [];
+        for (let i = 0; i < Math.ceil(64 / perPage); i++) {
+          if (i) await next.click();
+          assert.equal(await current.innerText(), String(i + 1));
+          assert.ok(Math.abs((await next.boundingBox()).y - top) < 2, 'pager moved at ' + width);
+          seen.push(...(await results.evaluateAll((as) => as.map((a) => a.getAttribute('href')))));
+        }
+        assert.equal(seen.length, 64);
+        assert.equal(new Set(seen).size, 64);
+        assert.equal(await next.getAttribute('aria-disabled'), 'true');
+        await next.focus();
+        await p.keyboard.press('Home');
+        await search.focus();
+        await p.keyboard.press('ArrowDown');
+        await p.keyboard.press('PageDown');
+        assert.equal(await current.innerText(), '2');
+        const active = await p.evaluate(() => document.activeElement.getAttribute('href'));
+        assert.equal(active, seen[perPage]);
+        await p.setViewportSize(
+          width < 960 ? { width: 1280, height: 720 } : { width: 390, height: 844 },
+        );
+        await p.waitForFunction(
+          (href) =>
+            document.activeElement.getAttribute('href') === href &&
+            document.querySelectorAll('#results .card:not([hidden])').length ===
+              (innerWidth <= 656 ? 6 : 12),
+          active,
+        );
+        await p.setViewportSize({ width, height });
+        await p.waitForFunction(
+          (n) => document.querySelectorAll('#results .card:not([hidden])').length === n,
+          perPage,
+        );
+
+        await p.getByRole('button', { name: 'Cloud', exact: true }).click();
+        await search.fill('plex');
+        assert.equal(await results.count(), 0);
+        assert.equal(await p.locator('#suggest').innerText(), 'Plex is in Media.');
+        await p.locator('#reset').click();
+        assert.equal(await search.inputValue(), 'plex');
+        assert.equal(await results.count(), 1);
+        assert.equal(await p.locator('#page-controls').isVisible(), false);
+        await p.locator('#low-disks').click();
+        assert.equal(await p.locator('#capacity-name').innerText(), 'Archive');
+        await p.goBack();
+        await search.waitFor();
+        assert.equal(await search.inputValue(), 'plex');
+        await search.focus();
+        await p.keyboard.press('Escape');
+        await p.keyboard.press('Escape');
+        await p.locator('.featured').waitFor();
+        await p.keyboard.press('Control+k');
+        assert.ok(await search.evaluate((n) => n === document.activeElement));
+        await search.fill('example 64');
+        assert.equal(await results.count(), 1);
+        assert.equal(await results.first().getAttribute('href'), '/shelf-64/');
+        await p.keyboard.press('Enter');
+        await p.getByRole('heading', { name: 'Demo shortcut' }).waitFor();
+        console.log(engine, width, '64 apps, search, paging and resize OK, initial bytes', size);
+      } finally {
+        await finish();
+      }
+    }
+  });
+
+  // Exercise an exported file in a nested folder, including its non-scripted fallback.
+  const folder = join(temp, 'portable');
+  await writeFile(
+    config,
+    'app_layout="scroll"\n' +
+      source +
+      '\n' +
+      more.replace('group="Tools"', 'group="Other services"'),
+  );
+  execFileSync('./shellves', ['build', '--config', config, '--output', folder]);
+  const url = pathToFileURL(join(folder, 'index.html')).href;
+  for (const javaScriptEnabled of [true, false]) {
+    const [p, finish] = await pageFor(browser, url, 390, 844, { javaScriptEnabled });
+    try {
+      assert.equal(await p.locator('#metrics').count(), 0);
+      if (javaScriptEnabled) {
+        await p.locator('#browse').click();
+        assert.equal(await p.locator('#page-controls').isVisible(), false);
+        assert.equal(await p.locator('#inspect').isVisible(), false);
+      }
+      assert.equal(await p.getByRole('link').and(p.locator('.card a')).count(), 64);
+      assert.equal(
+        await p.getByRole('link', { name: 'Shelf 64', exact: true }).getAttribute('href'),
+        'https://app64.example.org/',
+      );
+      if (javaScriptEnabled) {
+        await p.getByRole('combobox').selectOption({ label: 'Other services' });
+        assert.equal(await p.locator('#results a:visible').count(), 1);
+      }
+      await inspect(p, 390);
     } finally {
       await finish();
     }
@@ -230,6 +423,22 @@ async function recovery(browser, engine, url) {
       ].reduce((n, r) => n + r.decodedBodySize, 0),
     );
     assert.ok(size > 0 && size < 500000, 'page size ' + size);
+    await page.locator('#browse').tap();
+    await page.locator('#next').tap();
+    await page.locator('#next').focus();
+    fixture.sources.plex.value.playing = 1;
+    fixture.sources.plex.value.video = 1;
+    fixture.sources.plex.value.paused = 0;
+    await refresh('#plex-status', '1 playing · 1 transcoding');
+    assert.equal(await page.locator('#pages [aria-current]').innerText(), '2');
+    assert.ok(await page.locator('#next').evaluate((n) => n === document.activeElement));
+    await page.locator('#inspect').tap();
+    await page.locator('#apps-tab').tap();
+    assert.equal(await page.locator('#sessions .dial small').innerText(), 'session');
+    await page.locator('#browse').tap();
+    assert.equal(await page.locator('#pages [aria-current]').innerText(), '2');
+    await page.locator('[data-go=home]').tap();
+    fixture = structuredClone(normal);
     await page.locator('[data-jump=memory]').tap();
     await page.locator('[data-chart=temperature]').tap();
     await page.locator('[data-minutes="1"]').tap();
@@ -308,7 +517,17 @@ async function recovery(browser, engine, url) {
     // Touch on WebKit leaves keyboard focus outside the tapped control.
     await page.locator('#source-toggle').focus();
     await page.keyboard.press('Escape');
-    assert.equal(await page.locator('details').evaluate((d) => d.open), false);
+    await page.locator('.featured').waitFor();
+    assert.equal(await page.locator('#server').isVisible(), false);
+    const system = fixture.sources.vol1.value;
+    system.low = true;
+    system.available = 2 ** 30;
+    system.used = system.total - system.available;
+    await refresh('#vol1-warning', 'System low on space · 1 GiB free');
+    await page.locator('#vol1-warning').tap();
+    assert.equal(await page.locator('#capacity-name').innerText(), 'System');
+    await page.goBack();
+    await page.locator('.featured').waitFor();
     await page.emulateMedia({ forcedColors: 'active' });
     await page.locator('[data-jump=memory]').tap();
     await inspect(page, 320);
@@ -354,11 +573,14 @@ async function variations(browser, engine) {
     await server(['demo', '--config', cfg], async (url) => {
       const [p, finish] = await pageFor(browser, url, 390, 844);
       try {
-        await p.locator('#metrics').waitFor();
+        await p.locator('#inspect').waitFor();
+        assert.equal(await p.locator('#browse').isVisible(), false);
         const title = idx === 'one' ? 'Studio' : 'Home observatory';
         assert.equal(await p.title(), title);
         assert.equal(await p.locator('h1').textContent(), title);
-        await p.locator('summary').click();
+        await p.locator('[data-go=server]').click();
+        await p.locator('#server').waitFor();
+        assert.equal(await p.locator('#metrics').isVisible(), true);
         if (idx === 'signals') {
           assert.equal(await p.getByRole('slider').count(), 0);
           assert.equal(await p.locator('#psi-memory').innerText(), '0.04%');
@@ -371,7 +593,10 @@ async function variations(browser, engine) {
         if (idx === 'one')
           assert.equal(await p.locator('#activity-title').innerText(), 'Memory usage');
         if (idx === 'many') assert.equal(await p.locator('.drive').count(), 5);
-        if (idx === 'uptime') assert.equal(await p.getByRole('tab').count(), 0);
+        if (idx === 'uptime') {
+          assert.equal(await p.getByRole('tab').count(), 0);
+          assert.equal(await p.locator('#fresh').isVisible(), true);
+        }
         if (idx === 'network') {
           assert.equal(await p.getByRole('slider', { name: 'Inspect network sample' }).count(), 1);
           assert.equal(await p.getByRole('tab').count(), 1);
@@ -401,6 +626,7 @@ try {
     try {
       await server(['demo'], (url) => standard(browser, engine, url));
       await server(['demo'], (url) => recovery(browser, engine, url));
+      await library(browser, engine);
       await variations(browser, engine);
       const [p, finish] = await pageFor(browser, staticUrl, 390, 844, { javaScriptEnabled: false });
       assert.equal(await p.locator('h1').textContent(), 'Harbor');

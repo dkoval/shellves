@@ -9,15 +9,19 @@
   <link rel="preload" href="geist.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="$wallpaper" as="image">
   <link rel="stylesheet" href="home.css">
+  $styles
   $scripts
 </head>
-<body class="$theme $motion">
+<body class="$theme $motion $extras" data-view="home">
   <main>
     <h1 class="$title_size"><img src="$logo" alt="" width="50" height="50">$title</h1>
     <div class="content">
-      <nav aria-label="Applications">
+      $navigation
+      <nav class="featured" aria-label="Main shortcuts">
         $apps
       </nav>
+      $quick
+      $directory
       $metrics
       $demo
     </div>

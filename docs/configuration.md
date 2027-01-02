@@ -24,6 +24,7 @@ See the [static](../examples/static.toml), [custom links](../examples/links.toml
 | --- | --- | --- |
 | `title` | Derived from `server.host` | Optional heading and browser tab override, 1–36 characters |
 | `theme` | `"dusk"` | `dusk`, `midnight` or `lagoon` |
+| `app_layout` | `"pages"` | Use `"pages"` for a paged app grid or `"scroll"` for a continuous directory. |
 | `motion` | `true` | Enables the optional pointer and focus effects. The OS reduced-motion setting still wins. |
 | `logo` | supplied mark | Local image for the heading and favicon |
 | `wallpaper` | supplied ocean artwork | Local background image |
@@ -42,8 +43,9 @@ For `logo`, `wallpaper` or a custom app `icon`, use a PNG, JPEG or WebP of up to
 | `url` | required | Browser destination. Use an absolute HTTP or HTTPS URL with a plain path. |
 | `slug` | derived from name | Native shortcut path. Start with a lowercase ASCII letter, then use lowercase letters, digits or hyphens, up to 48 characters. Reserved names are api, assets and index. |
 | `integration` | `"link"` | `link`, `plex` or `transmission`. Each built-in integration may appear once. |
+| `group` | none | Optional public filter name, 1–24 characters. Use the same spelling for related apps. |
 | `accent` | integration color or ice | `ice`, `amber`, `cyan`, `mint`, `rose` or `violet` |
-| `symbol` | `"auto"` | `auto` selects the app's 3D emblem or a monogram. Other options are `book`, `photo`, `folder`, `music`, `play`, `server` and `globe`. |
+| `symbol` | `"auto"` | `auto` selects the app's 3D emblem or a monogram. Other options are `book`, `photo`, `folder`, `music`, `play`, `server`, `globe`, `cloud`, `home`, `file`, `shield`, `chart`, `branch`, `activity` and `lock`. |
 | `icon` | none | Custom image. Takes precedence over the symbol. |
 | `description` | Open followed by the app name | Static text under the link. Keep it short. In live mode an enabled app instead shows measured activity or its current state. |
 | `api_port` | 32400 or 9091 | Local collector port, only for the corresponding integration. Does not change the browser URL. |
@@ -52,6 +54,36 @@ For `logo`, `wallpaper` or a custom app `icon`, use a PNG, JPEG or WebP of up to
 You can configure 1–64 cards. The first two built-in types have custom motion. The renderer identifies them by integration, so you can put a plain card first or use just one app.
 
 Use `{host}` as a placeholder for `server.host`, e.g. `http://{host}:32400/web/`. A literal localhost in a link refers to the visitor's device. The client must be able to resolve and reach the destination. URL userinfo, query strings, fragments, percent escapes, variable expansion and parent paths are rejected. For links that require a sign-in, send visitors to the provider's normal login screen. Static builds link directly to the destination. Native builds provide both forms of a fixed temporary redirect, such as /photos and /photos/. Same-origin redirects back to the native site are rejected.
+
+### Organize the app directory
+
+Order the `[[apps]]` tables by how often you need each app. Home gives the first two full-size cards and the next two compact shortcuts. With five or more apps, **Apps** lists every shortcut in the same order. Static and native builds use the same directory. With JavaScript disabled, every shortcut remains available in a single document.
+
+To use continuous scrolling, set `app_layout = "scroll"` above the first TOML table. The default `"pages"` uses three columns and four rows on desktop, two columns and four rows up to 60 rem wide, and two columns and three rows up to 41 rem wide. A short phone screen shows compact icons and names. The pager appears only when there is another page. Pages never advance automatically.
+
+Add a `group` inside each app table you want to categorize. For example, append these shortcuts to a launcher with at least three apps.
+
+```toml
+[[apps]]
+name = "Photos"
+url = "https://photos.example.org/"
+symbol = "photo"
+group = "Media"
+description = "Family albums"
+
+[[apps]]
+name = "Files"
+url = "https://files.example.org/"
+symbol = "cloud"
+group = "Cloud"
+description = "Documents and sync"
+```
+
+**All** includes ungrouped apps. The filter is hidden when all apps share the same group. Many groups or long labels use a dropdown. Search runs locally across names, descriptions and groups on every page of the selected group. Clearing the search keeps the current group. Escape clears both, then returns Home. Nothing you type goes to an app or the collector.
+
+Use **Page Up** and **Page Down** while focused on a tile or on the pager. Use arrow keys to move between tiles. On the pager, **Home** and **End** jump to the first and last pages. The directory keeps its current search and page while you inspect a server reading. Reloading starts a fresh search.
+
+The dashboard uses URL fragments such as `#/apps` and `#/server/network`. Existing app URLs and native redirect paths stay the same. See the [complete grouped demo](../examples/demo.toml) and try it with `./shellves demo`.
 
 ## Network policy
 

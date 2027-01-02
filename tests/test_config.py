@@ -193,6 +193,58 @@ icon="icon.webp"
         with self.assertRaises(ConfigError):
             site_config(c, "/site")
 
+    def test_directory_keeps_each_link_once_in_portable_and_native_html(self):
+        apps = "".join(
+            f'[[apps]]\nname="App {i}"\nurl="https://library.example.org/{i}"\n' for i in range(64)
+        )
+        cfg = self.config('app_layout="scroll"\n' + apps + """group='Art & "Music" <3'""")
+        for native in (False, True):
+            render(cfg, self.out, live=native, native=native)
+            page = (self.out / "index.html").read_text()
+            self.assertIn('data-group="Art &amp; &quot;Music&quot; &lt;3"', page)
+            self.assertIn('data-layout="scroll"', page)
+            for i in range(64):
+                dest = f"/app-{i}/" if native else f"https://library.example.org/{i}"
+                self.assertEqual(page.count(f'href="{dest}"'), 1)
+            for asset in ("navigation.js", "directory.js", "directory.css"):
+                self.assertTrue((self.out / asset).exists())
+                self.assertIn(f'"{asset}"', page)
+            self.assertEqual((self.out / "telemetry.js").exists(), native)
+            if native:
+                self.assertNotIn("library.example.org", page)
+        with self.assertRaises(ConfigError):
+            self.config(apps + '[[apps]]\nname="Overflow"\nurl="https://example.org/"')
+
+    def test_small_launchers_skip_directory_assets(self):
+        cfg = load("examples/links.toml")
+        render(cfg, self.out)
+        self.assertNotIn("directory.js", (self.out / "index.html").read_text())
+        self.assertFalse((self.out / "navigation.js").exists())
+        self.assertFalse((self.out / "directory.css").exists())
+
+    def test_fifth_app_adds_directory_without_metrics(self):
+        cfg = self.config(
+            "".join(
+                f'[[apps]]\nname="App {i}"\nurl="https://app{i}.example.org/"\n' for i in range(5)
+            )
+        )
+        render(cfg, self.out)
+        page = (self.out / "index.html").read_text()
+        self.assertIn('data-layout="pages"', page)
+        self.assertIn('src="navigation.js"', page)
+        self.assertIn('src="directory.js"', page)
+        self.assertNotIn("telemetry.js", page)
+        self.assertNotIn('id="metrics"', page)
+
+    def test_group_and_layout_validation(self):
+        app = '[[apps]]\nname="A"\nurl="https://example.org/"\n'
+        for invalid in ('" "', "12", '" A"', '"A\\nB"', '"' + "A" * 25 + '"'):
+            with self.subTest(group=invalid), self.assertRaises(ConfigError):
+                self.config(app + "group=" + invalid)
+        with self.assertRaises(ConfigError):
+            self.config('app_layout="invalid"\n' + app)
+        self.assertEqual(self.config(app)["app_layout"], "pages")
+
     def test_numeric_app_name(self):
         c = self.config('[[apps]]\nname="3D printer"\nurl="https://prints.example.org/"')
         self.assertEqual(c["apps"][0]["slug"], "app-3d-printer")

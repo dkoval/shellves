@@ -64,6 +64,13 @@ def handler(folder, cfg, demo):
     shortcuts = {"/" + a["slug"] for a in cfg["apps"]}
 
     class Handler(BaseHTTPRequestHandler):
+        def handle(self):
+            # Navigating to a shortcut can close a pending preview connection.
+            try:
+                super().handle()
+            except (BrokenPipeError, ConnectionResetError):
+                return
+
         def log_message(self, *args):
             pass
 

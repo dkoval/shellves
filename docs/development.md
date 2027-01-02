@@ -35,6 +35,9 @@ This tests a disposable nginx master on a free loopback port and the actual sand
 | `core/config.py` | Type, path, host and URL validation. Names and enabled source keys for the public UI |
 | `core/wizard.py` | Interactive generation of editable TOML |
 | `core/render.py` and `web/` | Escaped HTML, relative assets and the native nginx snippet |
+| `web/navigation.js` | Home, Apps and Server destinations, keyboard shortcuts, history and focus |
+| `web/directory.js` and `web/directory.css` | Local search, group filters, touch and keyboard paging for five or more apps |
+| `web/telemetry.js` | Snapshot validation, interactive server panels and links to individual readings |
 | `core/demo.py` | Loopback preview and synthetic snapshots, excluded from the installed service |
 | `core/native.py` | Versioned Linux releases, rollback and hidden-input credential management |
 | `core/host.py` | Host arithmetic and volume identity |

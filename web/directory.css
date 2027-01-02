@@ -1,0 +1,626 @@
+/* Only included for a fifth app and beyond. Without scripting, all remaining
+   links follow the first four, and the search and paging controls stay hidden. */
+body[data-view='home'] #directory {
+  margin-top: var(--pair-gap);
+}
+#directory {
+  overflow: clip;
+  overflow-clip-margin: 1rem;
+  scroll-margin-block-start: calc(var(--navheight) + 1px);
+}
+#tools,
+#finder,
+#filters {
+  display: flex;
+  align-items: center;
+}
+#tools {
+  margin: 0.4rem 0 1.4rem;
+  justify-content: space-between;
+  gap: 1.35rem;
+}
+#finder {
+  border: 1px solid #46617a;
+  gap: 0.64rem;
+  flex: 1;
+  max-width: 27.5rem;
+  background: #061528f5;
+  color: #b5cbe0;
+  min-height: 3.1rem;
+  padding: 0 0.88rem;
+  border-radius: 0.95rem;
+  min-width: 0;
+  box-shadow: 0 5px 16px #04112655;
+}
+#find {
+  color: #f4f9ff;
+  background: none;
+  outline: 0;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.4;
+  height: 2.75rem;
+  font-size: 1rem;
+  appearance: none;
+}
+#find::-webkit-search-cancel-button {
+  appearance: none;
+}
+#find::placeholder {
+  color: #b4cbe0;
+  opacity: 1;
+}
+#finder:focus-within {
+  border-color: var(--cool);
+  box-shadow: 0 0 0 3px #79dfff2e;
+}
+#finder:focus-within > svg {
+  color: var(--cool);
+}
+#hint {
+  font:
+    500 0.78rem Geist,
+    system-ui,
+    sans-serif;
+  line-height: 1.4;
+  color: #c4d6e9;
+  padding: 0.16rem 0.38rem;
+  background: #132339;
+  border: 1px solid #324861;
+  border-radius: 0.4rem;
+}
+#clear {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 44px;
+  margin-inline-end: -0.74rem;
+  border-radius: 0.75rem;
+}
+#filters {
+  gap: 0.22rem;
+}
+#filters button {
+  min-height: 2.82rem;
+  position: relative;
+  padding-inline: 0.93rem;
+  font-size: 0.93rem;
+  color: #c2d4e6;
+  font-weight: 500;
+  isolation: isolate;
+}
+#filters button::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: 2rem;
+}
+#filters [aria-pressed='true'] {
+  color: #e8faff;
+}
+#filters [aria-pressed='true']::before {
+  background: #21435b;
+  border: 1px solid #55829b;
+}
+
+#tools {
+  isolation: isolate;
+  position: sticky;
+  z-index: 5;
+  top: calc(var(--navheight) + 1px);
+}
+#directory.finding #tools {
+  top: calc(var(--navheight) + 0.56rem);
+}
+#directory.finding #tools::before {
+  content: '';
+  position: absolute;
+  inset: -0.56rem max(-1.25rem, -4vw) -0.62rem;
+  z-index: -1;
+  background: #081727;
+  box-shadow: 0 6px 15px #020e21ab;
+  pointer-events: none;
+}
+#filters {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 60%;
+  overflow-wrap: anywhere;
+}
+#filters button {
+  min-width: 2.75rem;
+}
+#filters select {
+  font: inherit;
+  color: inherit;
+  background: #0a1a2e;
+  border: 1px solid #46617a;
+  border-radius: 0.9rem;
+  min-height: 44px;
+  padding-inline: 0.75rem;
+  max-width: 100%;
+}
+@media (hover: hover) {
+  #filters button:hover:not([aria-pressed='true'])::before,
+  #clear:hover {
+    background: #223c56;
+  }
+}
+#empty {
+  text-align: center;
+  padding: 3rem 0.6rem 5rem;
+}
+#empty h2 {
+  justify-content: center;
+  line-height: 1.3;
+  font-size: 1.5rem;
+  font-weight: 585;
+}
+#empty p {
+  margin: 0.65rem auto 1.3rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+#empty > svg {
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: 0 auto 1.3rem;
+  color: var(--cool);
+}
+#empty button {
+  background: #1a3b54;
+  border: 1px solid #3b617a;
+  min-height: 2.8rem;
+  padding: 0.4rem 1.15rem;
+  border-radius: 0.9rem;
+  font-weight: 530;
+  font-size: 0.94rem;
+}
+#empty button:hover {
+  background: #25516c;
+}
+
+#empty #suggest {
+  overflow-wrap: anywhere;
+  max-width: 29rem;
+}
+#results {
+  --cell: 5.82rem;
+  --gap: 0.9rem;
+  --cols: 3;
+  --rows: 4;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: var(--gap);
+  align-content: start;
+}
+#results.multiple {
+  min-height: calc(var(--cell) * var(--rows) + var(--gap) * (var(--rows) - 1));
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#results .shortcut {
+  --symbol: 2.88rem;
+  --left: 1.1rem;
+  min-height: var(--cell);
+  border-radius: 1.1rem;
+  padding-block: 0.7rem;
+}
+#results .shortcut .name {
+  font-size: clamp(0.97rem, 1.3vw, 1.06rem);
+}
+#results .shortcut .activity {
+  font-size: 0.833rem;
+}
+#results #plex-status::before {
+  display: none;
+}
+#results #rates {
+  gap: 0.15em;
+}
+#results a {
+  scroll-margin-block-start: calc(var(--navheight) + 5.37rem);
+  scroll-margin-block-end: 0.8rem;
+}
+#page-controls,
+#pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#page-controls {
+  gap: 1.04rem;
+  min-height: 44px;
+  margin: 1.2rem auto 0;
+}
+#pages {
+  gap: 0.15rem;
+  min-width: 0;
+}
+#page-controls button {
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 0;
+  color: #cbdbeb;
+  font-size: 0.95rem;
+  font-weight: 510;
+  border-radius: 50%;
+  line-height: 1;
+}
+#page-controls button[aria-disabled='true'] {
+  cursor: default;
+  color: #7890a9;
+}
+#page-controls > button {
+  flex: none;
+  border: 1px solid #39536c;
+  background: #11263b;
+  color: #e5f4ff;
+}
+#page-controls > button[aria-disabled='true'] {
+  background: #0b182a;
+  border-color: #263e55;
+}
+#page-controls button svg {
+  width: 1.2rem;
+  height: 1.2rem;
+  stroke-width: 1.85;
+}
+#pages button::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: 100%;
+}
+#pages [aria-current='page'] {
+  color: #cefbff;
+  font-weight: 630;
+}
+#pages [aria-current='page']::before {
+  background: #193e56;
+  border: 1px solid #77dff9;
+  box-shadow: 0 0 16px #75ebff0c;
+}
+#page-controls button:focus-visible {
+  outline-offset: 1px;
+}
+#page-controls .page-gap {
+  color: #92aec6;
+  font-size: 0.83rem;
+  min-width: 0.95rem;
+  text-align: center;
+}
+@media (hover: hover) {
+  #page-controls button:not([aria-disabled='true']):hover {
+    color: white;
+  }
+  #page-controls > button:not([aria-disabled='true']):hover {
+    border-color: var(--cool);
+    background: #14334e;
+  }
+  #pages button:not([aria-current]):hover::before {
+    background: #142c42;
+  }
+}
+
+#page-controls.many #pages {
+  width: 17rem;
+  justify-content: space-evenly;
+}
+@media (max-height: 850px) and (min-width: 41.01rem) {
+  #results {
+    --cell: clamp(4.5rem, 10svh, 5.1rem);
+    --gap: 0.62rem;
+  }
+  #results .shortcut {
+    --left: 0.97rem;
+    --symbol: 2.56rem;
+    padding-block: 0.56rem;
+  }
+  #tools {
+    margin-bottom: 1rem;
+  }
+  #page-controls {
+    margin-top: 0.92rem;
+  }
+}
+@media (min-width: 41.01rem) and (max-width: 60rem) {
+  #results {
+    --cols: 2;
+    --cell: 5.36rem;
+  }
+  #results .shortcut {
+    padding-block: 0.58rem;
+  }
+  #results .shortcut .name {
+    font-size: 0.97rem;
+  }
+  #results .shortcut .activity {
+    font-size: 0.8rem;
+  }
+  #tools {
+    gap: 0.9rem;
+  }
+  #filters {
+    gap: 0;
+  }
+  #filters button {
+    padding-inline: 0.64rem;
+    font-size: 0.88rem;
+  }
+  #hint {
+    display: none;
+  }
+}
+@media (max-width: 41rem) {
+  #results {
+    --cols: 1;
+    --cell: 4.4rem;
+    --gap: 0;
+    background: #0b1c2fe6;
+    border: 1px solid #2a435a;
+    border-radius: 1.14rem;
+  }
+  #results a {
+    scroll-margin-block-start: calc(var(--navheight) + 8.25rem);
+  }
+  #results .shortcut {
+    --symbol: 2.54rem;
+    --left: 0.89rem;
+    padding-block: 0.6rem;
+  }
+  #directory[data-layout='scroll'] .shortcut {
+    background: none;
+    box-shadow: none;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+  }
+  #directory[data-layout='scroll'] .shortcut:has(a:focus-visible) {
+    outline-offset: -3px;
+    border-radius: 0.85rem;
+  }
+  #tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 0 0.7rem;
+    gap: 0.52rem;
+  }
+  #finder {
+    max-width: none;
+    min-height: 2.93rem;
+  }
+  #hint {
+    display: none;
+  }
+  #filters {
+    justify-content: space-between;
+    gap: 0;
+    max-width: none;
+  }
+  #filters button {
+    padding-inline: clamp(0.38rem, 2vw, 0.92rem);
+    font-size: 0.85rem;
+  }
+  #filters button::before {
+    inset: 5px 0;
+  }
+  #filters select {
+    flex: 1;
+  }
+  #directory[data-layout='pages'] #results {
+    --cols: 2;
+    --rows: 3;
+    --cell: 7.33rem;
+    --gap: 0.66rem;
+    border: 0;
+    background: none;
+  }
+  #directory[data-layout='pages'] .shortcut {
+    --symbol: 2.27rem;
+    --left: 0.72rem;
+    justify-content: flex-start;
+    padding: 0.56rem var(--left);
+    border-radius: 1rem;
+  }
+  #directory[data-layout='pages'] .shortcut .art {
+    position: relative;
+    inset: auto;
+    translate: none;
+    margin-bottom: 0.36rem;
+  }
+  #directory[data-layout='pages'] .shortcut .name {
+    font-size: 0.98rem;
+    line-height: 1.22;
+  }
+  #directory[data-layout='pages'] .name svg {
+    top: 1.2rem;
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  #directory[data-layout='pages'] .shortcut .activity {
+    font-size: 0.75rem;
+    letter-spacing: -0.006em;
+    margin-top: 0.18rem;
+  }
+  #results #rates svg {
+    width: 0.92em;
+  }
+  #results #rates svg:nth-of-type(2) {
+    margin-left: 0.27em;
+  }
+  #results .shortcut:active {
+    border-color: var(--accent);
+  }
+  #page-controls {
+    margin-top: 0.92rem;
+    gap: clamp(0.35rem, 1.55vw, 0.77rem);
+  }
+  #page-controls button {
+    font-size: 0.89rem;
+    width: clamp(1.95rem, 10.22vw, 2.65rem);
+    height: 44px;
+  }
+  #page-controls > button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  #page-controls .page-gap {
+    min-width: 0.7rem;
+    display: grid;
+    place-items: center;
+  }
+  #pages {
+    gap: 0;
+    min-width: 0;
+  }
+  #pages button::before {
+    inset: 0;
+    aspect-ratio: 1;
+    margin: auto;
+    max-height: 2.32rem;
+    max-width: 2.32rem;
+  }
+
+  #page-controls.many #pages {
+    width: min(14.86rem, 60vw);
+  }
+}
+@media (max-width: 388px) {
+  #filters button {
+    font-size: 0.796rem;
+    padding-inline: 0.34rem;
+    min-width: 2.46rem;
+  }
+  #page-controls {
+    gap: 0.31rem;
+  }
+  #page-controls > button {
+    width: 2.55rem;
+    height: 2.55rem;
+  }
+  #page-controls button {
+    font-size: 0.86rem;
+  }
+  #page-controls .page-gap {
+    min-width: 0.59rem;
+  }
+}
+@media (max-width: 41rem) and (max-height: 779px), (max-width: 374px) {
+  #directory[data-layout='pages'] #results {
+    --cell: 5.36rem;
+  }
+  #directory[data-layout='pages'] .shortcut {
+    --symbol: 2rem;
+    --left: 0.66rem;
+    padding-block: 0.64rem;
+  }
+  #directory[data-layout='pages'] .shortcut .name {
+    font-size: 0.9rem;
+  }
+  #directory[data-layout='pages'] .shortcut .activity {
+    display: none;
+  }
+  #directory[data-layout='pages'] #tools {
+    margin-bottom: 0.46rem;
+    gap: 0.2rem;
+  }
+  #page-controls {
+    margin-top: 0.66rem;
+  }
+}
+@media (max-width: 41rem) and (max-height: 779px) {
+  body[data-view='apps'] main {
+    --sky: clamp(5.3rem, 13.2svh, 7.3rem);
+  }
+  body[data-view='apps'] h1 {
+    padding-top: 0.91rem;
+  }
+  body[data-view='apps'] #top #primary {
+    margin-bottom: 0.55rem;
+  }
+  #top #low-disks {
+    margin-block: -0.49rem 0.1rem;
+  }
+}
+@media (max-height: 615px) and (max-width: 31.99rem) {
+  body[data-view='apps'] main {
+    --sky: 4.55rem;
+  }
+  body[data-view='apps'] h1 {
+    padding-top: 0.55rem;
+    font-size: 0.83rem;
+  }
+  body[data-view='apps'] .content {
+    margin-top: 0.66rem;
+  }
+  #directory[data-layout='pages'] #results {
+    --cell: 4.38rem;
+    --gap: 0.52rem;
+  }
+  #directory[data-layout='pages'] .shortcut {
+    --symbol: 1.87rem;
+    padding-block: 0.38rem;
+  }
+  #directory[data-layout='pages'] .shortcut .name {
+    font-size: 0.83rem;
+  }
+  #directory[data-layout='pages'] #tools {
+    gap: 0;
+    margin-bottom: 0.3rem;
+  }
+  #page-controls {
+    margin-top: 0.3rem;
+  }
+}
+@media (max-height: 540px) {
+  #tools,
+  #directory.finding #tools {
+    position: relative;
+    top: auto;
+  }
+}
+@media (forced-colors: active) {
+  #filters [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+    text-decoration: underline;
+  }
+  #filters button:focus-visible {
+    outline: 2px dashed ButtonText;
+    outline-offset: 0;
+  }
+  #finder,
+  #filters select,
+  #results .shortcut {
+    border: 1px solid ButtonText;
+  }
+  #finder:focus-within {
+    outline: 2px solid Highlight;
+  }
+  #directory.finding #tools::before {
+    background: Canvas;
+  }
+  #page-controls button[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+    text-decoration: underline;
+  }
+  #page-controls button:focus-visible {
+    outline: 2px dashed ButtonText;
+    outline-offset: 0;
+  }
+  #page-controls button[aria-disabled='true'] {
+    color: GrayText;
+  }
+}
