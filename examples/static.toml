@@ -1,6 +1,8 @@
 # Copy to shellves.toml. Replace localhost with the name your devices use.
 # The first part of server.host becomes the heading. Set title here to override it.
 theme = "dusk"
+# Home shows the first four apps. The fifth adds a searchable directory.
+# app_layout = "scroll"  # Use a continuous list instead of the default paged grid.
 
 [server]
 host = "localhost"
@@ -20,3 +22,4 @@ integration = "transmission"
 # name = "Books"
 # url = "https://books.example.org/"
 # accent = "mint"
+# group = "Media"

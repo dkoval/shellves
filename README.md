@@ -2,7 +2,7 @@
 
 **A personal command center for your homelab.**
 
-Shellves puts your self-hosted apps and server stats on one page. Check whether Plex is transcoding, see how fast Transmission is transferring data and find out how much space is left on each drive. Select an app card to open it.
+Open your favorite apps, see what Plex and Transmission are doing and check how much space is left on each drive. Home keeps those readings in view as you add more services.
 
 Start with a static launcher. Add read-only monitoring on Linux when you need it. Shellves serves its own assets, needs no database and keeps shortcuts usable with JavaScript disabled.
 
@@ -20,20 +20,28 @@ Clone this repository or extract the source archive. Open the project directory 
 
 Open [the local demo](http://127.0.0.1:8090/). The demo uses synthetic readings and local placeholder links. It needs no credentials, elevated privileges or package installs. Stop with Control-C. On Windows, use `py -3.11 shellves demo`.
 
-## Explore server details
+## Find an app
 
-Select **Memory** to go straight to its history. Select the same summary again to close the panel. You can also open **Server details** and use the arrow keys to switch sections.
+Home shows the first four shortcuts in configuration order. The first two get full-size cards. Adding a fifth service makes **Apps** appear, with every shortcut in a searchable grid. Each page holds up to 12 apps on desktop, eight on tablets or six on phones. Swipe sideways, use the arrows or pick a page number.
+
+Press **⌘ K** or **Ctrl K** to search across pages. Try `vault` in the demo. Enter opens a single match. With more than one result, press the down arrow to focus the first. [Configure groups or choose scrolling](docs/configuration.md#organize-the-app-directory).
+
+![The Apps directory with search, group filters, a storage warning and numbered pages](docs/apps.webp)
+
+## Explore server readings
+
+Select **Memory** on Home to open its history, or a disk to see its capacity breakdown. Use **Back** to return. **Server** opens the detailed readings. Arrow keys move between sections.
 
 | Section | What to look for |
 | --- | --- |
 | System | Compare CPU activity, memory use and CPU temperature over one or three minutes. Check memory, swap and time spent waiting for CPU, memory or I/O. |
 | Network | Inspect incoming and outgoing traffic at the same instant. Solid and dashed lines share a scale in bits per second. |
 | Storage | Select a drive to compare used, available and reserved space. Amber and a text warning identify low space. |
-| Apps | Select a ring segment or its legend row to see its share of the total. Transcoding is a subset of playing sessions. |
+| Activity | Select a ring segment or its legend row to see its share of the total. Transcoding is a subset of playing sessions. |
 
 ![Incoming and outgoing traffic on a shared timeline, using synthetic readings](docs/network.webp)
 
-Point, touch or use the arrow keys on a chart to inspect a sample. **End** returns to the latest reading. Open **Last successful readings** to check freshness. Temperature, swap and resource pressure are [opt-in on Linux](docs/configuration.md#optional-sensors).
+Point, touch or use the arrow keys on a chart to inspect a sample. **End** returns to the latest reading. Open **Reading times** to check freshness. Temperature, swap and resource pressure are [opt-in on Linux](docs/configuration.md#optional-sensors).
 
 ## Make it yours
 

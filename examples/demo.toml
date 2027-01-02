@@ -16,11 +16,127 @@ swap = true
 name = "Plex"
 url = "https://media.example.org/web/"
 integration = "plex"
+group = "Media"
+description = "Films and TV"
 
 [[apps]]
 name = "Transmission"
 url = "https://downloads.example.org/transmission/web/"
 integration = "transmission"
+group = "Media"
+description = "Downloads"
+
+[[apps]]
+name = "Immich"
+url = "https://immich.example.org/"
+group = "Media"
+symbol = "photo"
+accent = "rose"
+description = "Photo library"
+
+[[apps]]
+name = "Nextcloud"
+url = "https://nextcloud.example.org/"
+group = "Cloud"
+symbol = "cloud"
+accent = "ice"
+description = "Files and sync"
+
+[[apps]]
+name = "Home Assistant"
+url = "https://home-assistant.example.org/"
+group = "Devices"
+symbol = "home"
+accent = "cyan"
+description = "Automations"
+
+[[apps]]
+name = "Navidrome"
+url = "https://navidrome.example.org/"
+group = "Media"
+symbol = "music"
+accent = "violet"
+description = "Music library"
+
+[[apps]]
+name = "Paperless-ngx"
+url = "https://paperless-ngx.example.org/"
+group = "Cloud"
+symbol = "file"
+accent = "mint"
+description = "Documents"
+
+[[apps]]
+name = "AdGuard Home"
+url = "https://adguard-home.example.org/"
+group = "Devices"
+symbol = "shield"
+accent = "mint"
+description = "DNS filtering"
+
+[[apps]]
+name = "Grafana"
+url = "https://grafana.example.org/"
+group = "Tools"
+symbol = "chart"
+accent = "amber"
+description = "Dashboards"
+
+[[apps]]
+name = "Gitea"
+url = "https://gitea.example.org/"
+group = "Tools"
+symbol = "branch"
+accent = "mint"
+description = "Code repositories"
+
+[[apps]]
+name = "Uptime Kuma"
+url = "https://uptime-kuma.example.org/"
+group = "Tools"
+symbol = "activity"
+accent = "cyan"
+description = "Service checks"
+
+[[apps]]
+name = "Vaultwarden"
+url = "https://vaultwarden.example.org/"
+group = "Cloud"
+symbol = "lock"
+accent = "violet"
+description = "Password vault"
+
+[[apps]]
+name = "Jellyfin"
+url = "https://jellyfin.example.org/"
+group = "Media"
+symbol = "play"
+accent = "ice"
+description = "Films and shows"
+
+[[apps]]
+name = "Audiobookshelf"
+url = "https://audiobookshelf.example.org/"
+group = "Media"
+symbol = "book"
+accent = "violet"
+description = "Audiobooks and podcasts"
+
+[[apps]]
+name = "Syncthing"
+url = "https://syncthing.example.org/"
+group = "Cloud"
+symbol = "folder"
+accent = "mint"
+description = "Folder sync"
+
+[[apps]]
+name = "File Browser"
+url = "https://file-browser.example.org/"
+group = "Cloud"
+symbol = "folder"
+accent = "cyan"
+description = "Local files"
 
 [[volumes]]
 name = "System"

@@ -10,7 +10,24 @@ ROOT = Path(__file__).resolve().parents[1]
 OPTIONAL = ("temperature", "swap", "pressure")
 WIDGETS = ("cpu", "memory", "network", "uptime", "storage", "apps", *OPTIONAL)
 ACCENTS = ("ice", "cyan", "amber", "violet", "mint", "rose")
-SYMBOLS = ("auto", "book", "folder", "photo", "music", "play", "server", "globe")
+SYMBOLS = (
+    "auto",
+    "book",
+    "folder",
+    "photo",
+    "music",
+    "play",
+    "server",
+    "globe",
+    "cloud",
+    "home",
+    "file",
+    "shield",
+    "chart",
+    "branch",
+    "activity",
+    "lock",
+)
 PORTS = {"plex": 32400, "transmission": 9091}
 ALLOWED = tuple(
     map(
@@ -176,7 +193,9 @@ def applications(entries, base, hostname):
     for i, app in enumerate(entries, 1):
         field = f"apps[{i}]"
         table(
-            app, "name slug url accent integration icon symbol description api_port rpc_path", field
+            app,
+            "name slug url accent integration icon symbol description group api_port rpc_path",
+            field,
         )
         name = text(app.get("name"), field + ".name", 40)
         simple = re.sub("[^a-z0-9]+", "-", name.lower()).strip("-") or f"app-{i}"
@@ -215,6 +234,7 @@ def applications(entries, base, hostname):
             symbol=symbol,
             icon=icon,
             description=description,
+            group=text(app["group"], field + ".group", 24) if "group" in app else "",
         )
         require("api_port" not in app or kind != "link", f"{field}: api_port needs an integration")
         if kind != "link":
@@ -287,7 +307,11 @@ def load(path):
             if isinstance(exc, OSError)
             else "Invalid TOML" + (" at " + location.group() if location else "")
         ) from None
-    table(data, "title theme motion logo wallpaper server telemetry widgets apps volumes", "root")
+    table(
+        data,
+        "title theme motion logo wallpaper app_layout server telemetry widgets apps volumes",
+        "root",
+    )
     server = data.get("server", {})
     table(server, "host allow", "server")
     hostname = host(server.get("host", "localhost"))
@@ -327,6 +351,7 @@ def load(path):
     policy = thresholds(t, dict(low_percent=5, low_gib=25))
     return dict(
         title=display_title(data, hostname),
+        app_layout=choice(data.get("app_layout", "pages"), ("pages", "scroll"), "app_layout"),
         theme=choice(data.get("theme", "dusk"), ("dusk", "midnight", "lagoon"), "theme"),
         motion=boolean(data.get("motion", True), "motion"),
         host=hostname,

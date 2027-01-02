@@ -16,6 +16,14 @@ from .config import ROOT, require, sources
 WEB = ROOT / "web"
 MARK = b"\n<!-- Shellves build "
 ICONS = {
+    "cloud": "M7 17.5H6a4 4 0 0 1-.2-8A6.2 6.2 0 0 1 18 10a3.75 3.75 0 0 1 0 7.5h-1M12 20V10m-3.5 3.5L12 10l3.5 3.5",
+    "home": "M3 10.5 12 3l9 7.5v8.7q0 1.8-1.8 1.8H4.8Q3 21 3 19.2zM12 21v-9m-4 1 4 4 4-4M7.5 12.5h.2M12 10v.3m4.5 2.2h-.2",
+    "file": "M6 3.5h8l5 5V19a2 2 0 0 1-2 2H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1zM14 4v5h5m-10 4h6m-6 4h4",
+    "shield": "M12 2.5q5 2.5 8.5 2.7C21 14 18 18.5 12 21.5 6 18.5 3 14 3.5 5.2Q7 5 12 2.5zM8 11.5l3 3 5-5.5",
+    "chart": "M3 20h18M5 16v-4m6 4V8m6 8V5M3 7l7-4 4 .5L20 2",
+    "branch": "M6 8v8m0-8a2.5 2.5 0 1 1 .01 0M6 21a2.5 2.5 0 1 1 .01 0M18 8a2.5 2.5 0 1 1 .01 0M18 8c0 8-7 4-10 9",
+    "activity": "M2 12h5l3-9 4.5 18 2.8-9H22",
+    "lock": "M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2zM7.5 10V7a4.5 4.5 0 0 1 9 0v3M12 14v3",
     "book": "M3 5q5-2 9 1q4-3 9-1v15q-5-2-9 0q-4-2-9 0zM12 6v14",
     "folder": "M3 5h7l2 3h9v12H3zM3 10h18",
     "photo": "M3 4h18v16H3zM3 16l5-5 5 5 3-3 5 5M16 8h.1",
@@ -38,13 +46,18 @@ def write(folder, name, text):
     (folder / name).write_text(text, encoding="utf-8")
 
 
+def strip_indent(text):
+    """Omit source indentation in exported HTML and CSS. Keep all line breaks."""
+    return re.sub(r"(?m)^[ \t]+", "", text)
+
+
 def copy(folder, src, alias=None):
     target = alias or src.name
     shutil.copyfile(src, folder / target)
     return target
 
 
-def card(cfg, app, folder, dynamic, native, demo):
+def card(cfg, app, folder, dynamic, native, demo, *, compact):
     kind = app["integration"]
     custom = app["icon"]
     animated = kind != "link" and not custom and app["symbol"] == "auto"
@@ -55,7 +68,8 @@ def card(cfg, app, folder, dynamic, native, demo):
             if custom
             else copy(folder, WEB / (kind + ".webp"))
         )
-        art = f'<img src="{file}" alt="" width="384" height="384">'
+        lazy = ' loading="lazy"' if compact else ""
+        art = f'<img src="{file}" alt="" width="384" height="384"{lazy}>'
         if animated and cfg["motion"]:
             art += '<canvas width="360" height="360"></canvas>'
     elif app["symbol"] == "auto":
@@ -71,11 +85,11 @@ def card(cfg, app, folder, dynamic, native, demo):
     else:
         activity = f'<span class="activity" id="{desc}">{description}</span>'
     url = "/" + app["slug"] + "/" if native or demo else app["url"]
-    if len(app["description"]) > 25 and desc.startswith("desc-"):
-        activity = activity.replace('class="activity"', 'class="activity long-note"')
     return template(
         "card",
-        style=style,
+        style=style + (" shortcut" if compact else ""),
+        group=html.escape(app["group"]),
+        description=description,
         accent=app["accent"],
         art=art,
         url=html.escape(url),
@@ -162,7 +176,7 @@ def build(cfg, folder, live, native, demo):
     for f in ("geist.woff2", "beam.svg", "current.svg"):
         copy(folder, WEB / f)
     css = (WEB / "home.css").read_text(encoding="utf-8").replace("dusk.webp", wallpaper)
-    write(folder, "home.css", css)
+    write(folder, "home.css", strip_indent(css))
     if dynamic:
         copy(folder, WEB / "telemetry.js")
         if cfg["widgets"]["cpu"] or cfg["widgets"]["temperature"]:
@@ -174,10 +188,31 @@ def build(cfg, folder, live, native, demo):
             for f in ("drive-ice.webp", "drive-amber.webp"):
                 copy(folder, WEB / f)
     cards = [
-        card(cfg, app, folder, dynamic and cfg["widgets"]["apps"], native, demo)
-        for app in cfg["apps"]
+        card(cfg, app, folder, dynamic and cfg["widgets"]["apps"], native, demo, compact=i >= 2)
+        for i, app in enumerate(cfg["apps"])
     ]
     scripts = ["telemetry.js"] if dynamic else []
+    # Each link exists once, even before the optional navigation scripts load.
+    quick = directory = styles = navigation = ""
+    if len(cards) > 2:
+        quick = '<nav id="quick" aria-label="More shortcuts">' + "".join(cards[2:4]) + "</nav>"
+    if len(cards) > 4:
+        styles = '<link rel="stylesheet" href="directory.css">'
+        write(
+            folder,
+            "directory.css",
+            strip_indent((WEB / "directory.css").read_text(encoding="utf-8")),
+        )
+        scripts.append(copy(folder, WEB / "directory.js"))
+        directory = template("directory", layout=cfg["app_layout"], cards="".join(cards[4:]))
+    if directory or dynamic:
+        status = (
+            template("status", show_uptime="" if cfg["widgets"]["uptime"] else "hidden")
+            if dynamic
+            else ""
+        )
+        navigation = template("navigation", count=len(cards), status=status)
+        scripts.append(copy(folder, WEB / "navigation.js"))
     if any("<canvas" in v for v in cards):
         copy(folder, WEB / "launchers.js")
         scripts.append("launchers.js")
@@ -190,11 +225,16 @@ def build(cfg, folder, live, native, demo):
         logo=logo,
         wallpaper=wallpaper,
         scripts="\n  ".join(f'<script defer src="{f}"></script>' for f in scripts),
-        apps="\n        ".join(cards),
+        apps="\n        ".join(cards[:2]),
+        extras="has-quick" if quick else "",
+        quick=quick,
+        styles=styles,
+        directory=directory,
+        navigation=navigation,
         metrics=metrics(cfg) if dynamic else "",
         demo='<p class="demo">Demo · synthetic readings</p>' if demo else "",
     )
-    raw = page.encode()
+    raw = strip_indent(page).encode()
     (folder / "index.html").write_bytes(raw + MARK + fingerprint(folder, raw) + b" -->\n")
 
 

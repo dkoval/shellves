@@ -1,5 +1,5 @@
 'use strict';
-(() => {
+const shellvesServer = (() => {
   const el = (id) => document.getElementById(id);
   function put(id, text) {
     if (el(id).textContent !== text) el(id).textContent = text;
@@ -142,8 +142,19 @@
     minutes = 3,
     current = {},
     statesNow = {};
+  // Volumes omitted from the summary still need an actionable low-space warning.
+  // Keep the nodes between polls so an update cannot steal keyboard focus.
+  for (const key of volumes) {
+    if (el(key + '-free')) continue;
+    const warning = document.createElement('button');
+    warning.type = 'button';
+    warning.id = key + '-warning';
+    warning.dataset.jump = key;
+    warning.setAttribute('aria-controls', 'storage');
+    el('volume-warning').append(warning);
+  }
   function capacity() {
-    const warnings = [];
+    let hasWarning = false;
     for (const drive of drives) {
       const k = drive.id,
         v = current[k],
@@ -158,8 +169,12 @@
         put(k + '-free', v ? size(v.available) + ' free' : '—');
         put(k + '-note', v ? diskPercent(used) + ' used' : status);
         bar(k + '-bar', used);
-      } else if (low) {
-        warnings.push(name + ' low on space · ' + size(v.available) + ' free');
+      } else {
+        show(k + '-warning', low);
+        if (low) {
+          hasWarning = true;
+          put(k + '-warning', name + ' low on space · ' + size(v.available) + ' free');
+        }
       }
       drive.classList.toggle('low', low);
       drive.classList.toggle('off', !v);
@@ -194,8 +209,7 @@
         );
       }
     }
-    show('volume-warning', warnings.length > 0);
-    put('volume-warning', warnings.join(' / '));
+    show('volume-warning', hasWarning);
     show('breakdown', !!selected);
   }
   for (const button of buttons('[data-mode]'))
@@ -208,7 +222,7 @@
     d.addEventListener('click', () => {
       selected = selected === d.id ? '' : d.id;
       capacity();
-      jumpFocus();
+      remember();
       if (selected) reveal(el('breakdown'), 'nearest');
     });
   function reveal(target, block = 'start') {
@@ -226,38 +240,48 @@
       drive.style.setProperty('--y', Math.round(ev.clientY - r.top) + 'px');
     });
   }
-  const server = el('server');
   const systemCharts = buttons('[data-chart]:not([hidden])');
   let systemMetric = systemCharts[0]?.dataset.chart;
-  const jumpFocus = () =>
-    buttons('[data-jump]').forEach((button) => {
-      const key = button.dataset.jump;
-      const disk = volumes.includes(key);
-      const on =
-        server.open &&
-        (disk
-          ? !el('storage').hidden && key === selected
-          : !el('processor').hidden && (key === 'processor' ? 'cpu' : key) === systemMetric);
-      button.setAttribute('aria-expanded', String(on));
-    });
-  server.addEventListener('toggle', jumpFocus);
-  server.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && event.target !== el('scrub') && server.open) {
-      server.open = false;
-      server.querySelector('summary').focus();
-    }
-  });
-  // The summaries never disappear. Only the detail panel changes.
   const tabs = buttons('.categories [role=tab]:not([hidden])');
   const categories = document.querySelector('.categories');
-  categories.style.setProperty('--count', tabs.length || 1);
+
+  // Change the fragment in place for drill-downs. Back returns to the originating view.
+  function remember() {
+    const active = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
+    const topic =
+      active === el('storage-tab')
+        ? selected || 'storage'
+        : active === el('system-tab')
+          ? systemMetric || 'system'
+          : active === el('apps-tab')
+            ? 'activity'
+            : active
+              ? 'network'
+              : '';
+    const hash = '#/server' + (topic ? '/' + topic : '');
+    el('inspect').hash = hash;
+    if (location.hash !== hash) history.replaceState(history.state, '', hash);
+  }
+
+  function open(topic) {
+    const disk = volumes.includes(topic);
+    const chart = systemCharts.find((b) => b.dataset.chart === topic);
+    if (chart) systemMetric = topic;
+    selected = disk ? topic : '';
+    const target = disk ? 'storage' : chart ? 'system' : topic === 'activity' ? 'apps' : topic;
+    selectTab(tabs.find((tab) => tab.id === target + '-tab') || tabs[0]);
+    capacity();
+    remember();
+    return disk ? el(topic) : chart;
+  }
+
   function navigate(tab) {
-    const pinned = categories.parentElement.getBoundingClientRect().top < 0;
     selectTab(tab);
-    if (pinned) categories.parentElement.scrollIntoView({ block: 'start', behavior: 'instant' });
+    remember();
+    if (categories.getBoundingClientRect().top < el('primary').offsetHeight)
+      categories.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
   function selectTab(active) {
-    categories.style.setProperty('--index', Math.max(0, tabs.indexOf(active)));
     for (const tab of buttons('.categories [role=tab]')) {
       const on = tab === active;
       tab.tabIndex = on ? 0 : -1;
@@ -271,9 +295,12 @@
       show('instrument', traffic || !!systemMetric);
       if (traffic || systemMetric) selectChart(traffic ? 'network' : systemMetric);
     }
-    jumpFocus();
   }
-  if (!tabs.length) categories.hidden = true;
+  if (!tabs.length) {
+    categories.hidden = true;
+    el('fresh').hidden = false;
+    el('source-toggle').setAttribute('aria-expanded', 'true');
+  }
   for (const [index, tab] of tabs.entries()) {
     tab.addEventListener('click', () => navigate(tab));
     tab.addEventListener('keydown', (ev) => {
@@ -289,34 +316,6 @@
       tabs[next].focus({ preventScroll: true });
     });
   }
-  for (const b of buttons('[data-jump]'))
-    b.addEventListener('click', () => {
-      if (server.open && b.getAttribute('aria-expanded') === 'true') {
-        server.open = false;
-        jumpFocus();
-        return;
-      }
-      const k = b.dataset.jump,
-        disk = volumes.includes(k);
-      server.open = true;
-      if (!disk) systemMetric = k === 'memory' ? 'memory' : 'cpu';
-      selectTab(el(disk ? 'storage-tab' : 'system-tab'));
-      if (disk) {
-        selected = k;
-        capacity();
-        jumpFocus();
-        el(k).focus({ preventScroll: true });
-      } else {
-        el('processor').focus({ preventScroll: true });
-      }
-      reveal(disk ? el(k) : server, disk ? 'center' : 'start');
-    });
-  document.querySelector('#server > summary').addEventListener('click', () => {
-    if (!server.open)
-      requestAnimationFrame(() => {
-        if (server.open) reveal(server);
-      });
-  });
   el('source-toggle').addEventListener('click', () => {
     const open = el('fresh').hidden;
     el('source-toggle').setAttribute('aria-expanded', String(open));
@@ -349,11 +348,13 @@
     el('processor').classList.toggle('thermal', key === 'temperature');
     el('area').setAttribute('fill', 'url(#' + fill + ')');
     slider.setAttribute('aria-label', 'Inspect ' + label + ' sample');
-    jumpFocus();
     chart();
   }
   for (const button of systemCharts)
-    button.addEventListener('click', () => selectChart(button.dataset.chart));
+    button.addEventListener('click', () => {
+      selectChart(button.dataset.chart);
+      remember();
+    });
   const bits = (v) => compact(v, 'bit/s');
   function reading(value) {
     if (metric === 'cpu') return decimal(value) + '%';
@@ -630,7 +631,7 @@
     function highlight() {
       const chosen = total && entries.find((e) => e.label === (preview || selected));
       readout.textContent = chosen ? percent(chosen.share) : (total ?? '—');
-      caption.textContent = chosen ? chosen.label : unit;
+      caption.textContent = chosen ? chosen.label : total === 1 ? unit.slice(0, -1) : unit;
       dial.classList.toggle('inspecting', !!chosen);
       for (const item of entries) {
         item.button.setAttribute('aria-pressed', String(item.label === selected));
@@ -652,7 +653,7 @@
         button.setAttribute('aria-disabled', String(!total));
         button.tabIndex = total ? 0 : -1;
         item.detail.textContent = total
-          ? ', ' + percent(pct) + ' of ' + total + ' ' + unit
+          ? ', ' + percent(pct) + ' of ' + total + ' ' + (total === 1 ? unit.slice(0, -1) : unit)
           : values
             ? ''
             : ' unavailable';
@@ -779,13 +780,77 @@
       put(
         'uptime',
         uptime === null
-          ? 'Host · ' + statesNow.uptime
+          ? el('signal').textContent === 'Partial'
+            ? 'Uptime unavailable'
+            : ''
           : 'Up ' +
               (uptime >= 86400
                 ? Math.floor(uptime / 86400) + 'd ' + Math.floor((uptime % 86400) / 3600) + 'h'
                 : Math.floor(uptime / 3600) + 'h ' + Math.floor((uptime % 3600) / 60) + 'm'),
       );
     chart();
+  }
+
+  // Summaries use the same validated snapshot as the charts, including partial failures.
+  function summaries() {
+    const { cpu, memory, temperature, pressure, swap, network, plex, transmission } = current;
+    const low = volumes.filter((k) => current[k]?.low);
+    const seen = volumes.filter((k) => current[k]).length;
+    const warning = el('low-disks');
+    warning.hidden = !low.length;
+    if (low.length) {
+      warning.hash = '#/server/' + (low.length === 1 ? low[0] : 'storage');
+      warning.querySelector('span').textContent =
+        low.length === 1
+          ? labels[low[0]] + ' · Low space · ' + size(current[low[0]].available) + ' free'
+          : low.length + ' volumes low on space';
+    }
+    const system = cpu
+      ? percent(cpu.busy) + ' CPU'
+      : memory
+        ? percent((100 * memory.used) / memory.total) + ' RAM'
+        : temperature
+          ? fixed(temperature.celsius) + ' °C'
+          : pressure
+            ? fixed(pressure.io) + '% I/O pressure'
+            : swap
+              ? size(swap.used) + ' swap'
+              : null;
+    const activity = plex?.playing
+      ? plex.playing + ' playing'
+      : plex?.buffering
+        ? plex.buffering + ' buffering'
+        : plex?.paused
+          ? plex.paused + ' paused'
+          : plex?.other
+            ? plex.other + ' other'
+            : transmission
+              ? compact(transmission.down, 'B/s') + ' down'
+              : plex
+                ? 'No playback'
+                : null;
+    const readings = {
+      'system-tab':
+        system ??
+        statesNow[
+          ['cpu', 'memory', 'temperature', 'pressure', 'swap'].find((key) => key in labels)
+        ],
+      'network-tab': network ? bits(network.rx) + ' in' : statesNow.network,
+      'storage-tab': low.length
+        ? low.length + ' of ' + volumes.length + ' low'
+        : seen === volumes.length
+          ? seen + (seen === 1 ? ' volume' : ' volumes')
+          : seen
+            ? seen + ' of ' + volumes.length + ' current'
+            : statesNow[volumes[0]],
+      'apps-tab': activity ?? statesNow.plex ?? statesNow.transmission,
+    };
+    el('storage-tab').classList.toggle('warn', low.length > 0);
+    for (const tab of tabs) {
+      const reading = readings[tab.id] || '—';
+      tab.querySelector('.subtitle').textContent = reading;
+      tab.setAttribute('aria-description', reading);
+    }
   }
 
   let rendered = '';
@@ -850,6 +915,7 @@
     capacity();
     host();
     applications();
+    summaries();
   }
 
   let pending,
@@ -914,10 +980,10 @@
     if (event.persisted) visibility();
   });
   selectTab(tabs[0]);
-  el('metrics').hidden = false;
   render();
   poll();
   setInterval(() => {
     if (!document.hidden) render();
   }, 2000);
+  return { open };
 })();
