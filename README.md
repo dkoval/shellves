@@ -2,101 +2,104 @@
 
 **A personal command center for your homelab.**
 
-Open your favorite apps, see what Plex and Transmission are doing and check how much space is left on each drive. Home keeps those readings in view as you add more services.
+Organize and launch up to 64 self-hosted apps from one start page. Keep favorites on **Home**, group related apps, and search the **Apps** directory from your phone or desktop.
 
-Start with a static launcher. Add read-only monitoring on Linux when you need it. Shellves serves its own assets, needs no database and keeps shortcuts usable with JavaScript disabled.
+Build a static dashboard from one TOML file and serve it anywhere you can host HTML. On Linux, you can add read-only monitoring for CPU, memory, network traffic, and storage.
 
-![Shellves showing Plex and Transmission shortcuts, CPU, memory and disk usage on a demo host](docs/desktop.webp)
+[Try the demo](#try-it-locally) · [Build your launcher](#make-it-yours) · [Choose a deployment](#choose-a-deployment) · [Configuration](docs/configuration.md)
 
-*The demo shows a server named Kamino. Your heading comes from your configured hostname.* [Mobile view](docs/mobile.webp) · [Configuration](docs/configuration.md) · [Install and recover](docs/install.md)
+![Shellves Apps view with a search field, group filters, and shortcuts for photos, files, home automation, and other services](docs/apps.webp)
+
+*Kamino is the server name in the [16-app demo](examples/demo.toml).* [Home on desktop](docs/desktop.webp) · [Home on mobile](docs/mobile.webp)
 
 ## Try it locally
 
-Clone this repository or extract the source archive. Open the project directory and run the demo with Python 3.11 or newer.
+The demo needs Python 3.11 or newer and uses only the standard library. It runs locally with synthetic readings and placeholder links. You can try it without installing any apps or supplying credentials.
 
 ```sh
+git clone https://github.com/dkoval/shellves.git
+cd shellves
 ./shellves demo
 ```
 
-Open [the local demo](http://127.0.0.1:8090/). The demo uses synthetic readings and local placeholder links. It needs no credentials, elevated privileges or package installs. Stop with Control-C. On Windows, use `py -3.11 shellves demo`.
+On Windows, run `py -3.11 shellves demo` with the version number of your installed Python.
 
-## Find an app
-
-Home shows the first four shortcuts in configuration order. The first two get full-size cards. Adding a fifth service makes **Apps** appear, with every shortcut in a searchable grid. Each page holds up to 12 apps on desktop, eight on tablets or six on phones. Swipe sideways, use the arrows or pick a page number.
-
-Press **⌘ K** or **Ctrl K** to search across pages. Try `vault` in the demo. Enter opens a single match. With more than one result, press the down arrow to focus the first. [Configure groups or choose scrolling](docs/configuration.md#organize-the-app-directory).
-
-![The Apps directory with search, group filters, a storage warning and numbered pages](docs/apps.webp)
-
-## Explore server readings
-
-Select **Memory** on Home to open its history, or a disk to see its capacity breakdown. Use **Back** to return. **Server** opens the detailed readings. Arrow keys move between sections.
-
-| Section | What to look for |
-| --- | --- |
-| System | Compare CPU activity, memory use and CPU temperature over one or three minutes. Check memory, swap and time spent waiting for CPU, memory or I/O. |
-| Network | Inspect incoming and outgoing traffic at the same instant. Solid and dashed lines share a scale in bits per second. |
-| Storage | Select a drive to compare used, available and reserved space. Amber and a text warning identify low space. |
-| Activity | Select a ring segment or its legend row to see its share of the total. Transcoding is a subset of playing sessions. |
-
-![Incoming and outgoing traffic on a shared timeline, using synthetic readings](docs/network.webp)
-
-Point, touch or use the arrow keys on a chart to inspect a sample. **End** returns to the latest reading. Open **Reading times** to check freshness. Temperature, swap and resource pressure are [opt-in on Linux](docs/configuration.md#optional-sensors).
+Open [the demo](http://127.0.0.1:8090/). Press **⌘ K** or **Ctrl K**, type `vault`, and press **Enter** to open the Vaultwarden placeholder. Stop the demo with **Ctrl+C** before starting a preview.
 
 ## Make it yours
 
-For guided setup, run `./shellves init --wizard` before your first build. Skip the wizard to start with the supplied Plex and Transmission shortcuts. For live host metrics, follow the [Linux server instructions](docs/install.md#linux-server) in a fresh checkout instead.
-
-To build and preview a static launcher on macOS or Linux, run
+Start a static launcher with the [four-app example](examples/links.toml). Skip this command if you already have `shellves.toml`. For live readings, follow the [Linux server guide](docs/install.md#linux-server).
 
 ```sh
-./setup.sh
+./shellves init --profile links
+```
+
+Open `shellves.toml`. The starter includes Books, Photos, Music, and Files. Add a fifth shortcut to enable the searchable directory. Only `name` and `url` are required.
+
+```toml
+[[apps]]
+name = "Home Assistant"
+url = "https://home.example.org/"
+group = "Devices"
+symbol = "home"
+accent = "cyan"
+```
+
+Replace the example URLs with your own. Choose a [built-in symbol or custom icon](docs/configuration.md#app-cards) for each app. At the top of the file, you can [change the theme, logo, and wallpaper](docs/configuration.md#appearance). Set `title` to name the dashboard or omit it to use the first part of `server.host`.
+
+Run these commands to validate the configuration, build the static site, and start a local preview.
+
+```sh
+./shellves check
+./shellves build
 ./shellves preview
 ```
 
-Setup creates `shellves.toml` only if missing, validates it and builds `output/site/index.html` offline. The [preview](http://127.0.0.1:8090/) uses your actual links. Stop it, edit `shellves.toml` and rerun `./setup.sh` to rebuild. You can also [run each step manually](docs/install.md#static-launcher).
+Open [the preview](http://127.0.0.1:8090/). These links go to the URLs you configured. After edits, stop the preview and repeat the three commands. The [static setup guide](docs/install.md#static-launcher) also covers the interactive wizard and `./setup.sh`.
 
-Set `server.host` to the address your devices use. For example, the configuration below displays **Harbor** above the app cards and in the browser tab. Leave the optional top-level `title` unset to follow hostname changes.
+## Find an app
 
-```toml
-theme = "lagoon"
+**Home** shows up to four shortcuts in configuration order. The first two get full-size cards. Move your favorites to the top of the app list in `shellves.toml`.
 
-[server]
-host = "harbor.home.arpa"
+**Apps** lists every shortcut once you have five or more. In the example above, select **Devices** to find Home Assistant. Search runs in your browser and checks names, descriptions, and groups across all pages in the selected group.
 
-[[apps]]
-name = "Photos"
-url = "https://photos.example.org/"
-symbol = "photo"
-accent = "mint"
-```
+Swipe between pages, pick a page number, or [switch to continuous scrolling](docs/configuration.md#organize-the-app-directory). With the keyboard, press **↓** from the search box to focus the first result and **Enter** to open it.
 
-Replace the example URL with a destination your browser can reach. Use `integration = "plex"` or `integration = "transmission"` to get a built-in 3D symbol and optional live app measurements. Other apps use a monogram, a built-in symbol, or your own image.
+![Home with four favorite apps and optional CPU, memory, and storage summaries](docs/desktop.webp)
 
 ## Choose a deployment
 
-| Goal | Start here |
+| Setup | What you get |
 | --- | --- |
-| Simple links on any host | Run `./shellves build`. Open `output/site/index.html` or copy only that folder to your static host. |
-| Live CPU, RAM, network, storage and app data | Start with `./shellves init --profile server` in a fresh checkout. Read the [native installation guide](docs/install.md#linux-server) before using sudo. |
-| Static page in a container | [Docker Compose](docs/install.md#docker-compose) serves the launcher on loopback by default. It does not collect host metrics. |
+| [Static launcher](docs/install.md#static-launcher) | Open `output/site/index.html` from disk or publish only the contents of `output/site/`. Python is needed only to build the files. |
+| [Docker Compose](docs/install.md#docker-compose) | Serve the static launcher on loopback by default. The container collects no host metrics. |
+| [Native Linux](docs/install.md#linux-server) | Serve the dashboard with nginx. Enable the optional systemd service for live readings from this host. |
 
-Only the native installation reads your Linux machine. It uses nginx, a sandboxed systemd service and Python's standard library. The default configuration limits access to loopback. Moving it onto your LAN makes the aggregate readings visible to anyone allowed to reach the site. Keep credentials outside TOML and outside the web root. See [privacy](docs/privacy.md).
+Shellves bundles its fonts and artwork and runs without a database. Shortcuts work with JavaScript disabled. Search, filters, and live charts use JavaScript.
+
+**Keep the native dashboard on a trusted network.** It has no separate login. Everyone who can reach it can read the enabled metrics. Keep credentials out of TOML and the web root. See the [privacy guide](docs/privacy.md).
+
+## Explore server readings
+
+In the demo or on a monitored Linux host, select **Memory** on Home to open its chart, or select a drive to see its capacity breakdown. Open **Server** for all enabled readings.
+
+| View | What you can check |
+| --- | --- |
+| System | Inspect CPU and memory over one or three minutes. [Opt in](docs/configuration.md#optional-sensors) to CPU temperature, swap, and resource pressure. |
+| Network | Compare incoming and outgoing traffic at the same instant, in bits per second. |
+| Storage | See used, available, and reserved space. [Set low-space warnings](docs/configuration.md#storage) for each volume. |
+| Activity | See Plex playback and transcoding counts, or Transmission transfer speeds, queue counts, and session totals. |
+
+You can monitor the host without connecting any apps. To add activity readings, [connect Plex, Transmission, or both](docs/install.md#optional-app-credentials) on the same Linux host. Other apps work as ordinary links.
+
+![Network chart showing incoming and outgoing traffic on a shared timeline](docs/network.webp)
+
+Point, touch, or use the arrow keys to inspect a sample. Press **End** to return to the newest one. **Reading times** shows when each source last reported successfully.
+
+[See the storage view](docs/volumes.webp) · [Choose widgets and refresh intervals](docs/configuration.md#live-data) · [How measurements work](docs/telemetry.md)
 
 ## What’s on your Shellves?
 
-Start with the [media server example](examples/server.toml) or build a [shelf of custom shortcuts](examples/links.toml). You choose which apps and measurements appear.
+Explore the [example configurations](examples/) or [contribute](CONTRIBUTING.md). The [developer guide](docs/development.md) covers local builds, browser tests, and artwork. See [test coverage](docs/test-matrix.md) and [security reporting](SECURITY.md).
 
-- Set a name, theme, logo and background. Custom images stay local. The built-in 3D effect responds to hover or keyboard focus, with still images for touch, reduced motion and devices without WebGL.
-- Add, remove or reorder shortcuts. The native site supports stable redirect paths. Static exports use the configured destinations directly.
-- Choose CPU, RAM, traffic, uptime, volumes and app panels independently. Use physical-interface discovery or an explicit interface list.
-- Set global and per-volume warning thresholds. Inspect used, available and reserved capacity. Each volume is checked against its filesystem identity.
-- Change collection and display intervals. Opening a second tab does not generate another stream of app requests. Optional app credentials can be disabled or rotated independently.
-
-![Drive capacity comparison and reserved space breakdown using synthetic data](docs/volumes.webp)
-
-[Example configurations](examples/) · [Measurement schema](docs/telemetry.md) · [Developer guide](docs/development.md) · [Test coverage](docs/test-matrix.md)
-
-## Contributing and licensing
-
-See [Contributing](CONTRIBUTING.md) for development and testing, and [Security](SECURITY.md) for private vulnerability reports. Shellves's own work is available under the [MIT License](LICENSE). Bundled dependencies retain their [third-party notices](NOTICE.md).
+Shellves is available under the [MIT License](LICENSE). Bundled dependencies retain their [third-party notices](NOTICE.md).
